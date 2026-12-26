@@ -1761,8 +1761,8 @@ function scrollHint(){
  swipeZone.classList.toggle('returnBars',down);
  swipeZone.classList.toggle('exitScreen',native);
  const hint=down?'Потяните вниз\nдля возврата панелей':'Потяните вверх\nдля полного экрана';
- const label=swipeZone.querySelector('span');
- if(label.textContent!==hint)label.textContent=hint
+ const label=swipeZone.querySelector('.swipeHint'),short=swipeZone.querySelector('.swipeShort');
+ if(label.textContent!==hint){label.textContent=hint;short.textContent=down?'Панели':'Экран';swipeZone.title=hint.replace('\n',' ')}
 }
 function screenUI(){
  const native=nativeFull()===root,oldPortrait=touchPortrait;
@@ -1789,7 +1789,13 @@ function measureTouch(){
  touchTop=Math.ceil(stage.querySelector('header').getBoundingClientRect().bottom)+6;
  touchLeft=n('--safe-left');
  // Stable map centre while the sheet opens and the gesture pad disappears.
- touchBottom=H-max(n('--safe-bottom'),n('--base-bottom'))-n('--toolbar-height')-(touchPortrait&&!swipeZone.hidden?n('--swipe-height')+10:0);
+ touchBottom=H-max(n('--safe-bottom'),n('--base-bottom'))-n('--toolbar-height');
+ const layers=$('layers').getBoundingClientRect(),camera=$('camera').getBoundingClientRect();
+ if(layers.width&&camera.width){
+  const padding=touchPortrait?4:8;
+  root.style.setProperty('--touch-gap-left',Math.ceil(layers.right+padding)+'px');
+  root.style.setProperty('--touch-gap-width',max(0,floor(camera.left-layers.right-2*padding))+'px');
+ }
  sheetTop=H*.44;
  topMargin=touchTop
 }
@@ -1813,7 +1819,7 @@ function setupScreen(){
  }
  window.addEventListener('resize',schedule);
  window.visualViewport?.addEventListener('resize',schedule);
- if(window.ResizeObserver)new ResizeObserver(schedule).observe(stage);
+ if(window.ResizeObserver){const observer=new ResizeObserver(schedule);for(const el of [stage,$('layers'),$('camera')])observer.observe(el)}
  window.addEventListener('scroll',scrollHint,{passive:true});
  // In native fullscreen the document has no scroll distance. A pull down leaves it.
  let exitDrag=null;
@@ -2031,8 +2037,8 @@ function resize(){
  const oldPitch=pitch(mode);
  let rect=stage.getBoundingClientRect();
  W=max(1,round(rect.width));H=max(1,round(rect.height));dimensions();measureTouch();
- let high=Math.sqrt(3700000/(W*H));
- pix=max(.85,min(window.devicePixelRatio||1,W<790?2:1.55,high));
+ const high=Math.sqrt((touchMap?6500000:3700000)/(W*H));
+ pix=max(.85,min(window.devicePixelRatio||1,touchMap?3:W<790?2:1.55,high));
  for(let el of [cvs,bg]){
   if(el.width!==round(W*pix))el.width=round(W*pix);
   if(el.height!==round(H*pix))el.height=round(H*pix)

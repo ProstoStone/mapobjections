@@ -10,10 +10,10 @@
 <meta name="color-scheme" content="dark">
 <title>Карта возражений — Монофеноменализм</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23040c18'/%3E%3Cg fill='none' stroke='%23f8c56d' stroke-width='1.5'%3E%3Ccircle cx='20' cy='20' r='13'/%3E%3Cellipse cx='20' cy='20' rx='20' ry='7' transform='rotate(-28 20 20)'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='5' fill='%23ffdc97'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=mobile-dock-1">
 <link rel="preload" href="assets/sky.webp" as="image">
 <script defer src="catalog.js"></script>
-<script defer src="map.js"></script>
+<script defer src="map.js?v=mobile-dock-1"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -58,10 +58,10 @@
 </header>
 <div id="hint"><svg><use href="#i-drag"/></svg>Тяните, чтобы вращать<span></span>Нажмите на объект</div>
 <nav id="views" class="glass" aria-label="Вид карты">
-<button type="button" data-mode="0" aria-pressed="true" title="Орбиты · 1"><svg><use href="#i-orbit"/></svg>Орбиты</button>
-<button type="button" data-mode="1" aria-pressed="false" title="Сфера · 2"><svg><use href="#i-globe"/></svg>Сфера</button>
-<button type="button" data-mode="2" aria-pressed="false" title="Секторы · 3"><svg><use href="#i-pie"/></svg>Секторы</button>
-<button type="button" data-mode="3" aria-pressed="false" title="Голограмма · 4"><svg><use href="#i-holo"/></svg>Голограмма</button>
+<button type="button" data-mode="0" aria-pressed="true" title="Орбиты · 1"><svg><use href="#i-orbit"/></svg><span>Орбиты</span></button>
+<button type="button" data-mode="1" aria-pressed="false" title="Сфера · 2"><svg><use href="#i-globe"/></svg><span>Сфера</span></button>
+<button type="button" data-mode="2" aria-pressed="false" title="Секторы · 3"><svg><use href="#i-pie"/></svg><span>Секторы</span></button>
+<button type="button" data-mode="3" aria-pressed="false" title="Голограмма · 4"><svg><use href="#i-holo"/></svg><span>Голограмма</span></button>
 </nav>
 <button type="button" id="layers" class="glass" aria-controls="panel" aria-expanded="false" title="Слои карты и все возражения"><svg><use href="#i-layers"/></svg>Слои<svg class="tiny"><use href="#i-up"/></svg></button>
 <div id="camera">
@@ -88,7 +88,7 @@
 </main>
 <div id="swipeZone" hidden>
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-6 7 6"/><path d="m5 18 7-6 7 6" opacity=".52"/></svg>
-<span></span>
+<span class="swipeHint"></span><span class="swipeShort" aria-hidden="true"></span>
 </div>
 <dialog id="reader" aria-label="Каталог возражений">
 <div class="readhead"><select id="group" aria-label="Раздел каталога"></select><button id="leave" aria-label="К карте"><span>К карте</span><svg><use href="#i-close"/></svg></button></div>

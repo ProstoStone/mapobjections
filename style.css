@@ -280,7 +280,7 @@ html.tabScroll::-webkit-scrollbar{display:none}
 html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 html.tabScroll:has(#reader[open]){overflow:hidden}
 .touchMap #stage,.touchMap #reader{position:fixed;inset:0 0 auto;height:var(--viewport);width:100%}
-.touchMap{--control:40px;--edge:14px;--base-bottom:13px;--top:12px;--swipe-height:52px;--toolbar-height:118px;
+.touchMap{--control:40px;--edge:14px;--base-bottom:13px;--top:12px;--swipe-height:52px;--toolbar-height:118px;--touch-gap-left:30%;--touch-gap-width:30%;
  --high:calc(var(--top) + var(--safe-top));--bottom:max(var(--base-bottom),var(--safe-bottom));
  --left:max(var(--edge),var(--safe-left));--right:max(var(--edge),var(--safe-right))}
 .touchMap #stage #hint{display:none}
@@ -312,12 +312,19 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 .touchMap #stage h1{font-size:clamp(11px,3.2vw,15px);letter-spacing:.08em}
 .touchMap #stage .brand p{font-size:clamp(7px,2.1vw,9px);letter-spacing:.17em;margin-top:4px}
 .touchMap #stage .actions{gap:5px}
-.touchPortrait #swipeZone{left:50%;right:auto;transform:translateX(-50%)}
+#swipeZone .swipeShort{display:none}
+.touchPortrait{--dock-row:70px}
+.touchPortrait #swipeZone{left:var(--touch-gap-left);right:auto;bottom:calc(var(--bottom) + var(--dock-row));
+ width:var(--touch-gap-width);height:var(--control);transform:none;padding:0 3px;gap:3px;border-radius:22px;font-size:10px;white-space:nowrap;container-type:inline-size}
+.touchPortrait #swipeZone .swipeHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.touchPortrait #swipeZone .swipeShort{display:inline}
+.touchPortrait #swipeZone svg{width:16px;height:16px}
+@container(max-width:50px){.touchPortrait #swipeZone .swipeShort{display:none}}
 .touchPortrait #views{left:50%;bottom:var(--bottom);width:min(510px,calc(100% - var(--left) - var(--right)));padding:4px;gap:2px;border-radius:20px}
 .touchPortrait #views button{flex:1 1 0;min-width:0;height:52px;padding:0 2px;gap:5px;line-height:1.08;flex-direction:column;border-radius:16px;font-size:clamp(10px,2.75vw,12px)}
 .touchPortrait #views button:last-child{flex-grow:1.27}
 .touchPortrait #views button svg{width:19px;height:19px}
-.touchPortrait #layers,.touchPortrait #camera{bottom:calc(var(--bottom) + 70px)}
+.touchPortrait #layers,.touchPortrait #camera{bottom:calc(var(--bottom) + var(--dock-row))}
 .touchPortrait #layers{left:max(var(--left),50% - 255px);font-size:13px;gap:8px;padding:0 13px}
 .touchPortrait #camera{right:max(var(--right),50% - 255px)}
 .touchPortrait #zoombar button{min-width:38px;height:36px}
@@ -341,13 +348,12 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
  .touchPortrait #views button{font-size:9.8px}
 }
 @media(max-height:650px){
- .touchPortrait{--control:35px;--top:8px;--base-bottom:8px;--toolbar-height:100px;--swipe-height:45px}
+ .touchPortrait{--control:35px;--top:8px;--base-bottom:8px;--toolbar-height:100px;--dock-row:57px}
  .touchPortrait #views button{height:40px;gap:2px}
  .touchPortrait #views button svg{width:17px;height:17px}
- .touchPortrait #layers,.touchPortrait #camera{bottom:calc(var(--bottom) + 57px)}
  .touchPortrait #mobileGrip{height:24px}
 }
-.touchSide{--edge:12px;--top:8px;--control:36px;--base-bottom:10px;--toolbar-height:50px;--swipe-height:56px}
+.touchSide{--edge:12px;--top:8px;--control:36px;--base-bottom:10px;--toolbar-height:50px;--swipe-height:clamp(72px,29dvh,124px)}
 .touchSide #stage h1{font-size:13px}
 .touchSide #stage .brand p{font-size:7.8px}
 .touchSide #layers,.touchSide #camera{bottom:var(--bottom)}
@@ -356,28 +362,33 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 .touchSide #zoombar button{min-width:33px;height:33px}
 .touchSide #camera{gap:6px;right:var(--right)}
 .touchSide #level{width:40px}
-.touchSide #views{left:calc(50% - 30px);width:auto;bottom:calc(var(--bottom) - 3px);padding:3px;gap:2px;border-radius:22px}
-.touchSide #views button{flex-direction:row;gap:5px;font-size:11.5px;height:34px;line-height:1;padding:0 11px;border-radius:18px}
+/* Fit modes between the real controls; shrink to stacked labels before they overlap. */
+.touchSide #views{left:var(--touch-gap-left);width:min(380px,var(--touch-gap-width));transform:none;
+ bottom:calc(var(--bottom) - 3px);padding:3px;gap:2px;border-radius:22px;container-type:inline-size;
+ margin-left:max(0px,calc((var(--touch-gap-width) - 380px)/2))}
+.touchSide #views button{flex:1 1 0;min-width:0;width:auto;flex-direction:row;gap:5px;font-size:11.5px;
+ height:34px;line-height:1;padding:0 2px;border-radius:18px}
+.touchSide #views button:last-child{flex-grow:1.28}
 .touchSide #views button svg{width:17px;height:17px}
-.touchSide #swipeZone{width:150px;gap:5px;font-size:11px;border-radius:13px}
-.touchSide #swipeZone svg{width:17px;height:17px}
+@container(max-width:340px){
+ .touchSide #views button{flex-direction:column;gap:2px;font-size:9.5px}
+ .touchSide #views button svg{width:15px;height:15px}
+}
+.touchSide #swipeZone{width:150px;gap:5px;font-size:11px;border-radius:13px;
+ align-items:flex-end;padding:0 6px 12px}
+.touchSide #swipeZone svg{width:17px;height:17px;align-self:flex-end;margin-bottom:6px}
 .touchSide #stage #panel{width:48%;top:0;right:0;left:auto;bottom:0;border-radius:18px 0 0 18px;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) 0}
 .touchSide #stage #panel #copy{padding:12px 15px 22px;line-height:1.55;font-size:14px}
 .touchSide #stage #panel h2{font-size:20px}
 .touchSide #stage #panel .bar{padding:4px 6px}
 .touchSide #stage.inspect header{right:49%}
 .touchSide #stage.inspect .actions,.touchSide #stage #enlarge{display:none}
-@media(max-width:849px){
- .touchSide #views button{width:clamp(42px,8vw,62px);padding:0;gap:0;font-size:0}
- .touchSide #views button svg{width:19px;height:19px}
-}
 @media(max-height:340px),(max-width:670px){
- .touchSide{--base-bottom:6px;--top:5px;--control:33px;--toolbar-height:44px;--swipe-height:44px;--edge:8px}
+ .touchSide{--base-bottom:6px;--top:5px;--control:33px;--toolbar-height:44px;--edge:8px}
  .touchSide #swipeZone{width:128px;font-size:10px;gap:4px}
  .touchSide #swipeZone svg{width:15px;height:15px}
  .touchSide #layers{gap:5px;padding:0 10px}
- .touchSide #views{left:calc(50% - 24px)}
- .touchSide #views button{width:40px;height:31px}
+ .touchSide #views button{height:31px}
  .touchSide #camera{gap:3px}
  .touchSide #zoombar button{min-width:28px;height:30px}
  .touchSide #level{width:33px}
