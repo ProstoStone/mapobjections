@@ -1750,9 +1750,11 @@ const inTab=()=>tabMode.matches||(!appMode.matches&&!navigator.standalone);
 const coarsePointer=matchMedia('(any-pointer:coarse)');
 const sideways=matchMedia('(orientation:landscape) and (min-width:520px)');
 const touchSize=matchMedia('(max-width:1366px),(max-height:540px)');
+const phoneSize=matchMedia('(max-width:540px),(max-height:540px)');
 const nativeFull=()=>document.fullscreenElement||document.webkitFullscreenElement;
 let canExpand=!!((document.fullscreenEnabled&&root.requestFullscreen)||(document.webkitFullscreenEnabled&&root.webkitRequestFullscreen));
 let touchMap=false,touchPortrait=false,touchTop=0,touchLeft=0,touchBottom=0,sheetTop=0;
+const homeZoom=()=>touchMap&&phoneSize.matches?1.5:1;
 function scrollHint(){
  const native=nativeFull()===root;
  swipeZone.hidden=!(touchMap&&(native||inTab()));
@@ -1762,7 +1764,7 @@ function scrollHint(){
  swipeZone.classList.toggle('exitScreen',native);
  const hint=down?'Потяните вниз\nдля возврата панелей':'Потяните вверх\nдля полного экрана';
  const label=swipeZone.querySelector('.swipeHint'),short=swipeZone.querySelector('.swipeShort');
- if(label.textContent!==hint){label.textContent=hint;short.textContent=down?'Панели':'Экран';swipeZone.title=hint.replace('\n',' ')}
+ if(label.textContent!==hint){label.textContent=hint;short.textContent=down?'Панели':'Весь экран';swipeZone.title=hint.replace('\n',' ')}
 }
 function screenUI(){
  const native=nativeFull()===root,oldPortrait=touchPortrait;
@@ -1791,6 +1793,11 @@ function measureTouch(){
  // Stable map centre while the sheet opens and the gesture pad disappears.
  touchBottom=H-max(n('--safe-bottom'),n('--base-bottom'))-n('--toolbar-height');
  const layers=$('layers').getBoundingClientRect(),camera=$('camera').getBoundingClientRect();
+ const bar=$('zoombar').getBoundingClientRect();
+ if(bar.width){
+  root.style.setProperty('--zoom-left',bar.left+'px');
+  root.style.setProperty('--zoom-width',bar.width+'px');
+ }
  if(layers.width&&camera.width){
   const padding=touchPortrait?4:8;
   root.style.setProperty('--touch-gap-left',Math.ceil(layers.right+padding)+'px');
@@ -1819,7 +1826,7 @@ function setupScreen(){
  }
  window.addEventListener('resize',schedule);
  window.visualViewport?.addEventListener('resize',schedule);
- if(window.ResizeObserver){const observer=new ResizeObserver(schedule);for(const el of [stage,$('layers'),$('camera')])observer.observe(el)}
+ if(window.ResizeObserver){const observer=new ResizeObserver(schedule);for(const el of [stage,$('layers'),$('camera'),$('zoombar')])observer.observe(el)}
  window.addEventListener('scroll',scrollHint,{passive:true});
  // In native fullscreen the document has no scroll distance. A pull down leaves it.
  let exitDrag=null;
@@ -1896,7 +1903,7 @@ function setMode(m){
  clearHover();disappear();mode=m;
  for(let [i,b] of Array.from(modals).entries())b.setAttribute('aria-pressed',String(i===m));
  targetIncl=pitch(m);vx=vy=0;
- if(!active&&!focused){wantedX=wantedY=0;targetZoom=1}
+ if(!active&&!focused){wantedX=wantedY=0;targetZoom=homeZoom()}
  $('announce').textContent='Вид «'+modeNames[m]+'»';
  redo=true;
 }
@@ -1911,7 +1918,7 @@ function pause(){
  if(paused){vx=vy=0}
 }
 function origin(){
- closeAll(false);targetZoom=1;targetIncl=pitch(mode);targetYaw=adj(yaw,0);
+ closeAll(false);targetZoom=homeZoom();targetIncl=pitch(mode);targetYaw=adj(yaw,0);
  wantedX=wantedY=vx=vy=0;
  clearHover();redo=true
 }
@@ -1924,7 +1931,7 @@ function zoomAt(z,x=W/2,y=cy){
  clearHover();disappear();redo=true;
  let old=targetZoom;
  if((active||focused)&&z<.87&&z<old){
-  closeAll(false);targetZoom=1;wantedX=wantedY=0;return
+  closeAll(false);targetZoom=homeZoom();wantedX=wantedY=0;return
  }
  targetZoom=limit(z,zoomMin(),zoomMax());
  if(active||focused&&camAmt>.01)return;
@@ -2008,7 +2015,7 @@ function listen(){
  cvs.oncontextmenu=e=>e.preventDefault();
  for(let b of modals)b.onclick=()=>setMode(+b.dataset.mode);
  $('motion').onclick=pause;$('reset').onclick=origin;
- $('level').onclick=()=>{wantedX=wantedY=0;targetZoom=1;redo=true};
+ $('level').onclick=()=>{wantedX=wantedY=0;targetZoom=homeZoom();redo=true};
  $('more').onclick=()=>zoomAt(targetZoom*1.24);
  $('less').onclick=()=>zoomAt(targetZoom/1.24);
  setupScreen();
@@ -2044,13 +2051,13 @@ function resize(){
   if(el.height!==round(H*pix))el.height=round(H*pix)
  }
  lastSky='';redo=true;
- if(!didSetup){inclination=targetIncl=pitch(mode);didSetup=true}
+ if(!didSetup){zoom=targetZoom=homeZoom();inclination=targetIncl=pitch(mode);updateButtons();didSetup=true}
  else{clampPan();if(!gesture&&!focused&&mode===0&&abs(targetIncl-oldPitch)<.001)targetIncl=pitch(mode)}
 }
 function updateButtons(){
  let per=round(targetZoom*100);
  if(lastSent===per)return;
- lastSent=per;$('level').textContent=per+'%';
+ lastSent=per;$('level').textContent=per+'%';$('level').title='Вернуть масштаб '+round(homeZoom()*100)+'%';
  $('less').disabled=targetZoom<=zoomMin()+.001&&!active;
  $('more').disabled=targetZoom>=zoomMax()-.001
 }

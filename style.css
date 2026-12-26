@@ -316,7 +316,7 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 .touchPortrait{--dock-row:70px}
 .touchPortrait #swipeZone{left:var(--touch-gap-left);right:auto;bottom:calc(var(--bottom) + var(--dock-row));
  width:var(--touch-gap-width);height:var(--control);transform:none;padding:0 3px;gap:3px;border-radius:22px;font-size:10px;white-space:nowrap;container-type:inline-size}
-.touchPortrait #swipeZone .swipeHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.touchMap #swipeZone .swipeHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .touchPortrait #swipeZone .swipeShort{display:inline}
 .touchPortrait #swipeZone svg{width:16px;height:16px}
 @container(max-width:50px){.touchPortrait #swipeZone .swipeShort{display:none}}
@@ -340,11 +340,15 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 @media(max-width:370px){
  .touchPortrait{--control:35px;--edge:10px;--top:10px}
  .touchPortrait #stage .actions{gap:3px}
+ .touchPortrait #swipeZone{font-size:9px;gap:2px}
+ .touchPortrait #swipeZone svg{width:13px;height:13px}
  .touchPortrait #stage h1{font-size:10px}
  .touchPortrait #stage .brand p{font-size:6.9px}
  .touchPortrait #camera{gap:6px}
- .touchPortrait #layers{gap:6px;padding:0 11px}
- .touchPortrait #zoombar button{min-width:34px}
+ .touchPortrait #layers{gap:5px;padding:0 8px}
+ .touchPortrait #layers .tiny{display:none}
+ .touchPortrait #zoombar button{min-width:31px}
+ .touchPortrait #zoombar #level{width:37px}
  .touchPortrait #views button{font-size:9.8px}
 }
 @media(max-height:650px){
@@ -353,7 +357,7 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
  .touchPortrait #views button svg{width:17px;height:17px}
  .touchPortrait #mobileGrip{height:24px}
 }
-.touchSide{--edge:12px;--top:8px;--control:36px;--base-bottom:10px;--toolbar-height:50px;--swipe-height:clamp(72px,29dvh,124px)}
+.touchSide{--edge:12px;--top:8px;--control:36px;--base-bottom:10px;--toolbar-height:50px}
 .touchSide #stage h1{font-size:13px}
 .touchSide #stage .brand p{font-size:7.8px}
 .touchSide #layers,.touchSide #camera{bottom:var(--bottom)}
@@ -374,9 +378,13 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
  .touchSide #views button{flex-direction:column;gap:2px;font-size:9.5px}
  .touchSide #views button svg{width:15px;height:15px}
 }
-.touchSide #swipeZone{width:150px;gap:5px;font-size:11px;border-radius:13px;
- align-items:flex-end;padding:0 6px 12px}
-.touchSide #swipeZone svg{width:17px;height:17px;align-self:flex-end;margin-bottom:6px}
+/* The fullscreen pad mirrors the zoom pill directly below it. */
+.touchSide #swipeZone{left:var(--zoom-left);right:auto;width:var(--zoom-width);height:var(--control);
+ bottom:calc(var(--bottom) + var(--control) + 8px);gap:5px;padding:0 4px;border-radius:24px;
+ font-size:11px;white-space:nowrap;background:rgba(7,15,28,.8);border-color:var(--rule);
+ box-shadow:0 6px 26px #00000032,inset 0 1px #ffffff04}
+.touchSide #swipeZone .swipeShort{display:inline}
+.touchSide #swipeZone svg{width:17px;height:17px}
 .touchSide #stage #panel{width:48%;top:0;right:0;left:auto;bottom:0;border-radius:18px 0 0 18px;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) 0}
 .touchSide #stage #panel #copy{padding:12px 15px 22px;line-height:1.55;font-size:14px}
 .touchSide #stage #panel h2{font-size:20px}
@@ -385,7 +393,7 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 .touchSide #stage.inspect .actions,.touchSide #stage #enlarge{display:none}
 @media(max-height:340px),(max-width:670px){
  .touchSide{--base-bottom:6px;--top:5px;--control:33px;--toolbar-height:44px;--edge:8px}
- .touchSide #swipeZone{width:128px;font-size:10px;gap:4px}
+ .touchSide #swipeZone{font-size:10px;gap:4px}
  .touchSide #swipeZone svg{width:15px;height:15px}
  .touchSide #layers{gap:5px;padding:0 10px}
  .touchSide #views button{height:31px}
