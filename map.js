@@ -1751,6 +1751,7 @@ function chooseObject(o){
  else openRoute('n'+o.id)
 }
 copy.addEventListener('click',e=>{
+ if(reader.contains(e.target))return;
  let but=e.target.closest('[data-go]');if(!but)return;
  openRoute(but.dataset.go)
 });
