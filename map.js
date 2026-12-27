@@ -183,18 +183,38 @@ function mark(o,x,y,r,z=1){
  if(x>-r&&y>-r&&x<W+r&&y<H+r)markers.push({o,x,y,r,z});
 }
 const stars=Array.from({length:180},(_,i)=>({u:rnd(),v:rnd(),z:rnd(),d:rnd(),s:rnd()*TAU}));
-let lastSky='';
+let lastSky='',skyWidth,skyHeight,skyX,skyY,portraitSky;
+// Keep texture density independent of the visible browser area.
+function frameSky(){
+ portraitSky=touchMap?touchPortrait:W/H<.93;
+ const phone=touchMap&&Math.min(screen.width,screen.height)<=540;
+ const density=phone?(portraitSky?.55:.42):1;
+ const image=portraitSky?tex.portrait:tex.sky;
+ if(!image)return;
+ skyWidth=image.naturalWidth*density;skyHeight=image.naturalHeight*density;
+ skyX=round((W-skyWidth)/2);skyY=round((H-skyHeight)/2);
+}
 function background(){
  let off=sin(yaw*.56),ky=inclination-.6;
  let k=round(120*off),y=round(ky*54),idx=[W,H,k,y,round(holo*40)].join('/');
  if(!tex.sky||idx===lastSky)return;
  lastSky=idx;
  sky.setTransform(pix,0,0,pix,0,0);sky.fillStyle='#030610';sky.fillRect(0,0,W,H);
- const img=W/H<.93?tex.portrait:tex.sky;
- const fit=max(W*1.065/img.naturalWidth,H*1.065/img.naturalHeight);
- const sw=img.naturalWidth*fit,sh=img.naturalHeight*fit;
+ frameSky();
+ const img=portraitSky?tex.portrait:tex.sky;
+ const sw=skyWidth,sh=skyHeight;
+ const x=skyX+round(off*sw*.02),top=skyY+round(ky*sh*.025);
  sky.globalAlpha=1-.73*holo;
- sky.drawImage(img,(W-sw)/2+off*W*.03,(H-sh)/2+ky*H*.031,sw,sh);
+ // Reflect only outside the original frame on extra-wide or tall displays.
+ for(let i=floor(-x/sw);i<Math.ceil((W-x)/sw);i++){
+  for(let j=floor(-top/sh);j<Math.ceil((H-top)/sh);j++){
+   sky.save();
+   sky.translate(x+(i+(i&1))*sw,top+(j+(j&1))*sh);
+   sky.scale(i&1?-1:1,j&1?-1:1);
+   sky.drawImage(img,0,0,sw,sh);
+   sky.restore()
+  }
+ }
  sky.globalAlpha=1;
  let v=sky.createRadialGradient(W*.5,H*.47,0,W*.5,H*.48,hypot(W,H)*.57);
  v.addColorStop(0,'rgba(2,5,12,.16)');v.addColorStop(.64,'rgba(2,5,12,.02)');v.addColorStop(1,'rgba(1,4,10,.64)');
@@ -202,8 +222,8 @@ function background(){
 }
 function stardust(){
  for(let {u,v,z,d,s} of stars){
-  let x=((u+.5+.04*sin(yaw+z*2)*z+anim*.00014*(.6+z))%1)*W;
-  let y=((v+1+.05*(inclination+.2)*z+anim*.000014)%1)*H;
+  let x=((u+.5+.04*sin(yaw+z*2)*z+anim*.00014*(.6+z))%1)*skyWidth+skyX;
+  let y=((v+1+.05*(inclination+.2)*z+anim*.000014)%1)*skyHeight+skyY;
   let alpha=unit((.14+.68*z)*(.71+.23*sin(s+anim*(.31+z*.83))))*(1-.65*holo);
   if(d>.996)starpoint(x,y,.5+z*.7,'#8dcfff',alpha);
   else dot(x,y,.24+.55*d,d<.82?'#daecff':'#ffce99',alpha);
