@@ -210,15 +210,9 @@ h1{font-size:clamp(14px,1.24vw,19px);letter-spacing:.136em;color:#e3edf8}
 #panel #copy:focus-visible{outline:none}
 #stage.flight #panel{opacity:0;pointer-events:none;transition:none}
 @supports not ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))){#panel{background:#071220cb}}
-#stage.reading{filter:blur(clamp(2.6px,.31vw,4.5px)) saturate(115%)}
-#stage.reading>:not(canvas):not(#shade){opacity:0!important;transition:none}
-#reader{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:linear-gradient(90deg,rgba(6,14,25,.29) 0%,rgba(6,14,25,.65) max(0%,50% - 400px),rgba(6,14,25,.715) 50%,rgba(6,14,25,.65) min(100%,50% + 400px),rgba(6,14,25,.29) 100%);color:var(--paper);border:0;overflow:hidden;text-shadow:0 1px 5px #010811ab}
-#reader[open]{display:flex;flex-direction:column}
-#reader::backdrop{background:transparent}
 .readhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 15px) max(5vw,16px) 15px;flex-shrink:0;border-bottom:1px solid var(--rule);background:rgba(7,15,28,.32)}
 #group{appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;font-size:14px;max-width:min(65vw,520px);border:1px solid var(--rule);border-radius:12px;background:linear-gradient(45deg,transparent 50%,#cedff1 50%) right 19px center/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,#cedff1 50%) right 14px center/5px 5px no-repeat,rgba(30,48,70,.41);color:#e1ebfa;padding:10px 40px 10px 14px;text-overflow:ellipsis}
 #group option{background:#0b1524;color:var(--paper)}
-#leave{gap:10px;font-size:14px;padding:7px 0}
 #pages{flex:1;overflow:auto;overscroll-behavior:contain;user-select:text;-webkit-user-select:text;outline:none}
 article{width:min(100% - 44px,800px);margin:0 auto;padding:52px 0 120px}
 #intro h2{font-size:clamp(28px,4vw,48px);margin:14px 0 8px;letter-spacing:-.043em;font-weight:400}
@@ -251,7 +245,6 @@ article{width:min(100% - 44px,800px);margin:0 auto;padding:52px 0 120px}
  .readbody{padding:0 0 24px}article{padding-top:30px}
  #reader small{font-size:11px}
  #group{font-size:13px;max-width:64vw}
- #leave{font-size:12px;gap:5px}
  h1{font-size:12px;letter-spacing:.055em}.brand p{font-size:7px}
  .actions{gap:4px}
  #reading svg{width:17px}
@@ -278,15 +271,14 @@ html.tabScroll,html.tabScroll body{position:static;inset:auto;overscroll-behavio
 html.tabScroll{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;touch-action:manipulation}
 html.tabScroll::-webkit-scrollbar{display:none}
 html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
-html.tabScroll:has(#reader[open]){overflow:hidden}
-.touchMap #stage,.touchMap #reader{position:fixed;inset:0 0 auto;height:var(--viewport);width:100%}
+.touchMap #stage{position:fixed;inset:0 0 auto;height:var(--viewport);width:100%}
 .touchMap{--control:40px;--edge:14px;--base-bottom:13px;--top:12px;--swipe-height:52px;--toolbar-height:118px;--touch-gap-left:30%;--touch-gap-width:30%;
  --high:calc(var(--top) + var(--safe-top));--bottom:max(var(--base-bottom),var(--safe-bottom));
  --left:max(var(--edge),var(--safe-left));--right:max(var(--edge),var(--safe-right))}
 .touchMap #stage #hint{display:none}
 .touchMap #stage header .actions,.touchMap #stage #camera,.touchMap #stage #layers,.touchMap #stage #views,.touchMap #stage .bar,.touchMap #mobileGrip,.touchMap #stage #universe{touch-action:none;-webkit-touch-callout:none}
 .touchMap .bar{flex-shrink:0}
-.touchMap #stage.reading+#swipeZone,.touchMap #stage.inspect+#swipeZone{display:none}
+.touchMap #stage.inspect+#swipeZone{display:none}
 .touchMap #swipeZone{position:fixed;right:var(--right);bottom:calc(var(--bottom) + var(--toolbar-height));z-index:2;
  display:flex;align-items:center;justify-content:center;gap:9px;width:174px;height:var(--swipe-height);
  border:1px solid #aaceff35;border-radius:15px;background:#10203866;color:#d4e5f6;
@@ -301,7 +293,6 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 .touchMap #copy{overflow-wrap:anywhere;overflow-x:hidden}
 .touchMap #reader .readhead{padding:calc(10px + var(--safe-top)) max(16px,var(--safe-right)) 10px max(16px,var(--safe-left));touch-action:none}
 .touchMap #reader #group{min-width:0;flex-shrink:1}
-.touchMap #reader #leave{white-space:nowrap;flex-shrink:0}
 .touchMap article{width:min(100%,844px);padding:30px max(20px,var(--safe-right)) calc(70px + var(--safe-bottom)) max(20px,var(--safe-left))}
 .touchMap #stage.inspect #camera,.touchMap #stage.inspect #layers,.touchMap #stage.inspect #views{display:none}
 .touchMap .tool{width:37px;height:37px}
@@ -415,3 +406,28 @@ html.tabScroll:has(#reader[open]){overflow:hidden}
 .source-reader{white-space:nowrap;margin-right:.25em}
 #mapSearchResults .index{min-width:50px}
 @media(max-width:420px){#stage header .actions{gap:3px}#stage header .brand h1{font-size:14px}#stage header .brand p{font-size:7px}.reader-search{gap:6px;padding:7px 12px}#readerSearchCount{font-size:10px}}
+
+/* Unified catalogue inside the same non-modal glass map panel. */
+#panel.catalog #copy,#panel.catalog.wide #copy{padding:0;display:flex;flex-direction:column;flex:1;overflow:hidden}
+#reader{display:flex;flex-direction:column;min-height:0;flex:1;width:100%;color:var(--paper)}
+#reader .readhead,.touchMap #reader .readhead{padding:8px 18px;gap:8px;background:transparent;touch-action:auto}
+#reader #group{width:100%;max-width:none;min-width:0;font:inherit;font-size:13px}
+#reader .reader-search{padding:7px 18px;gap:8px}
+#readerSearchCount{font-size:11px;white-space:normal;max-width:108px}
+#reader .reader-search input{font-size:16px;padding:8px 10px}
+#reader #pages{min-height:0;padding:10px 24px 24px;scrollbar-width:thin}
+#reader #pages article{width:auto;max-width:none;margin:0;padding:0}
+#reader #intro h2{font-size:23px}
+#reader #intro p{font-size:14px}
+#reader h3{font-size:18px;margin:20px 0 8px}
+#reader summary{gap:9px;font-size:15px;line-height:1.45;padding:13px 0}
+#reader summary small{font-size:11px;min-width:51px}
+#reader .readbody{padding:3px 4px 17px 0}
+#reader p,#panel.wide #reader details p{font-size:15px;line-height:1.6;margin:0 0 12px}
+#reader .selected>summary{color:#ffe0a6}
+#reader .selected>summary small{color:#ffdc97}
+#reader .selected{border-color:#e4bb6b80}
+#reader .source-reader{display:inline-block;padding:0 4px;border:1px solid #8da3bc55;border-radius:4px;text-decoration:none}
+#reader .source-reader:hover{border-color:#ffe0a6}
+@media(max-width:790px){#reader .readhead,.touchMap #reader .readhead,#reader .reader-search{padding:5px 12px}#reader #pages{padding:7px 13px 18px}#reader #group{padding-top:7px;padding-bottom:7px}#reader .reader-search input{padding:7px 8px}}
+@media(max-width:589px){#panel.catalog.wide{top:max(24%,calc(var(--high) + 52px))}.touchPortrait #stage #panel.catalog.wide{top:max(24%,calc(var(--high) + var(--control) + 7px))}#reader summary{font-size:14px}#readerSearchCount{font-size:10px;max-width:78px}}

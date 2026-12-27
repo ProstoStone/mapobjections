@@ -1545,7 +1545,6 @@ function searchItems(query){
  let words=searchNorm(raw).split(/\s+/).filter(Boolean);
  return searchIndex.filter(x=>words.every(w=>x.terms.includes(w))).map(x=>x.t);
 }
-let mapQuery='';
 const stableHash=(id,reading=false)=>'#'+(reading?'read-':'')+key(id);
 function setStable(id,reading=false){
  let hash=id?stableHash(id,reading):'';
@@ -1554,10 +1553,6 @@ function setStable(id,reading=false){
 }
 function directLink(id,reading=false){
  return '<a class="direct-link" href="'+stableHash(id,reading)+'" title="Постоянный адрес '+key(id)+'">Ссылка на '+key(id)+'</a>';
-}
-function searchRows(){
- let matches=searchItems(mapQuery);
- return '<p class="note">'+objections(matches.length)+'</p>'+matches.map(t=>row('o'+t.id,esc(t.q),idx(key(t.id)))).join('');
 }
 
 const countText=(n,one,two,many)=>n+' '+(n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many);
@@ -1617,12 +1612,8 @@ function getContent(path){
   +head('Модель явления · 97 параграфов')+LOCS.map(nodeRow).join('')
   +head('Работы и материалы')+FAR.slice(1).map(nodeRow).join('')
   +note('Числа показывают, сколько возражений связано с каждым разделом. Одно возражение может касаться нескольких разделов.');
- }else if(path==='search'){
-  label='Локальный поиск';
-  html=title('Найти возражение',true)+'<label class="sr" for="mapSearchInput">Поиск по возражениям</label><input type="search" id="mapSearchInput" class="objection-search" placeholder="CR-119, § 6.1, тема или слово" autocomplete="off" value="'+esc(mapQuery)+'"><div id="mapSearchResults" aria-live="polite">'+searchRows()+'</div>';
- }else if(path==='all'){
-  label='Каталог · 204';
-  html=title('Все возражения',true)+note('Откройте вопрос, чтобы увидеть его цель на карте.')+itemRows(items);
+ }else if(path==='catalog'){
+  label='Каталог возражений';html=title('Каталог возражений',true).replace('class="large"','class="sr"');selectedItem=catalogSelected?byID[catalogSelected-1]:null;
  }else if(kind==='o'){
   selectedItem=byID[Number(id)-1];let b=selectedItem,t=b.it,o=b.node;
   label=key(t.id)+' · '+DATA.types[t.k];accent=o.hue;
@@ -1672,9 +1663,11 @@ function setWide(v){
  $('enlarge').innerHTML=uiIcon(v?'shrink':'maxread');
 }
 function openRoute(next,restore=null,replace=false){
+ if(next==='all'||next==='search')next='catalog';
  if(next==='replay'){if(focused){runAttack(focused);redo=true}return}
  if(!restore&&route===next)return;
  let state=getContent(next);if(!state)return;
+ if(route==='catalog')parkCatalog();
  let fromPanel=!!route,prior=active,old=active||focused?.node;
  if(!route){
   baseCam={x:wantedX,y:wantedY,z:targetZoom};
@@ -1685,7 +1678,7 @@ function openRoute(next,restore=null,replace=false){
    if(hist.length>60)hist.shift()
  }
  route=next;active=state.activeNode;focused=state.selectedItem;para=state.sectionKey;
- if(!reader.open)setStable(focused?.it.id||null);
+ setStable(focused?.it.id||null,next==='catalog');
  let node=active||focused?.node||null;
  if(focused){
    vx=vy=0;targetZoom=zoom;targetYaw=yaw;targetIncl=inclination;wantedX=panX;wantedY=panY;
@@ -1697,18 +1690,19 @@ function openRoute(next,restore=null,replace=false){
    vx=vy=0;
  }else if(baseCam){targetZoom=baseCam.z}
  cancelAttack();
- if(focused&&!restore&&!calm&&(!fromPanel||fromMap))runAttack(focused,prior);
+ if(focused&&next!=='catalog'&&!restore&&!calm&&(!fromPanel||fromMap))runAttack(focused,prior);
  panel.hidden=false;stage.classList.add('inspect');
  panel.style.setProperty('--accent',state.accent);eyebrow.textContent=state.label;
- $('back').hidden=!hist.length;
+ $('back').hidden=!hist.length&&!(next==='catalog'&&catalogHistory.length);
  $('layers').setAttribute('aria-expanded',String(route==='dir'));
- setWide(restore?restore.wide:!touchPortrait||!active);
+ setWide(restore?restore.wide:next==='catalog'?(catalogWide??!narrow):!touchPortrait||!active);
+ panel.classList.toggle('catalog',next==='catalog');
  copy.innerHTML=state.html;
+ if(next==='catalog')mountCatalog();
  if(restore?.full&&$('fullText'))$('fullText').open=true;
  copy.scrollTop=restore?.scroll||0;
- if(route==='search'&&!restore)$('mapSearchInput')?.focus({preventScroll:true});
  $('announce').textContent=state.label+' · '+copy.querySelector('h2').textContent;
- if(route!=='search'&&(document.activeElement!==cvs&&document.activeElement?.closest?.('button')||document.activeElement===document.body))copy.focus({preventScroll:true});
+ if(document.activeElement!==cvs&&document.activeElement?.closest?.('button')||document.activeElement===document.body)copy.focus({preventScroll:true});
  clearHover();disappear();redo=true
 }
 let fromMap=false;
@@ -1733,21 +1727,25 @@ function runAttack(b,local=null){
 function closeAll(rewind=true){
  cancelAttack();
  if(!route)return;
+ let returnFocus=panel.contains(document.activeElement);
+ if(route==='catalog')parkCatalog();panel.classList.remove('catalog');
  if(baseCam&&rewind){targetZoom=baseCam.z;wantedX=baseCam.x;wantedY=baseCam.y}
  baseCam=null;active=para=focused=trav=null;route='';hist.length=0;
- if(!reader.open)setStable(null);
- if(panel.contains(document.activeElement))(onReturn?.isConnected&&onReturn!==document.body?onReturn:cvs).focus({preventScroll:true});
+ setStable(null);
+ if(returnFocus)(onReturn?.isConnected&&onReturn!==document.body?onReturn:cvs).focus({preventScroll:true});
  panel.hidden=true;stage.classList.remove('inspect');copy.innerHTML='';
  $('layers').setAttribute('aria-expanded','false');
  clearHover();redo=true
 }
 function previous(){
+ if(route==='catalog'&&catalogHistory.length){let r=catalogHistory.pop();selectCatalog(r.id,{remember:false,scroll:r.scroll});return;}
  if(hist.length){let s=hist.pop();openRoute(s.path,s)}
  else closeAll()
 }
 function engage(o){fromMap=true;try{chooseObject(o)}finally{fromMap=false}}
 function chooseObject(o){
  if(!o){if(route)closeAll();return}
+ if(route==='catalog'&&(o.kind==='obj'||o.kind==='slot'&&typeof o.slot==='number')){selectCatalog(o.kind==='obj'?o.id:o.slot);return;}
  if(o.kind==='slot')openRoute(typeof o.slot==='number'?'o'+o.slot:o.slot[0]==='T'?'n'+o.slot:'p'+o.slot);
  else if(o.kind==='obj'){if(o===focused)openRoute('replay');else openRoute('o'+o.id)}
  else openRoute('n'+o.id)
@@ -1756,8 +1754,6 @@ copy.addEventListener('click',e=>{
  let but=e.target.closest('[data-go]');if(!but)return;
  openRoute(but.dataset.go)
 });
-$('searchMap').onclick=()=>route==='search'?previous():openRoute('search');
-copy.addEventListener('input',e=>{if(e.target.id==='mapSearchInput'){mapQuery=e.target.value;$('mapSearchResults').innerHTML=searchRows();}});
 $('layers').onclick=()=>route==='dir'?closeAll():openRoute('dir');
 $('help').onclick=()=>route==='guide'?previous():openRoute('guide');
 $('back').onclick=previous;
@@ -1796,41 +1792,77 @@ function hoverAt(x,y){
 }
 
 const reader=$('reader'),pages=$('pages'),group=$('group');
-let built=false;
+let built=false,catalogSelected=null,catalogScroll=0,catalogWide=null,catalogHistory=[],revealId=null;
 function buildReader(){
  group.innerHTML='<option value="0">Все разделы</option>'+DATA.groups.map((s,i)=>'<option value="'+(i+1)+'">'+esc(s)+'</option>').join('');
- pages.innerHTML='<article><div id="intro"><small>Монофеноменализм · Модель явления</small><h2>Карта возражений</h2><p>204 вопроса в 16 разделах. Откройте любой вопрос, чтобы прочесть возражение, разбор и источники.</p><details class="preface"><summary>Пять тезисов</summary>'+NODES.map(o=>'<p>'+baseURL(o.id,Th[o.i])+'　'+esc(o.text)+'</p>').join('')+'</details></div>'+
- DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'+items.filter(t=>t.g===i+1).map(t=>'<details id="entry'+t.id+'"><summary><small>'+pad(t.id,3)+'</small><span>'+objectionLabel+esc(t.q)+'</span></summary><div class="readbody">'+directLink(t.id,true)+briefAnswer(t)+'<div class="cite">'+citations(t)+'</div>'+t.body+(t.other.length?'<h4>Связанные вопросы</h4>'+t.other.map(n=>'<button class="ref" data-go="o'+n+'">'+key(n)+'</button>').join('　'):'')+'</div></details>').join('')+'</section>').join('')+'</article>';
+ pages.innerHTML='<article><div id="intro"><small>Монофеноменализм · Модель явления</small><h2>Карта возражений</h2><p>Выберите вопрос для полного разбора и выделения его объекта на карте.</p><details class="preface"><summary>Пять тезисов</summary>'+NODES.map(o=>'<p>'+baseURL(o.id,Th[o.i])+'　'+esc(o.text)+'</p>').join('')+'</details></div>'+
+ DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'+items.filter(t=>t.g===i+1).map(t=>'<details id="entry'+t.id+'"><summary><small>'+key(t.id)+'</small><span>'+objectionLabel+esc(t.q)+'</span></summary><div class="readbody">'+directLink(t.id,true)+briefAnswer(t)+'<div class="cite">'+citations(t)+'</div>'+t.body+(t.other.length?'<h4>Связанные вопросы</h4>'+t.other.map(n=>'<button class="ref" data-go="o'+n+'">'+key(n)+'</button>').join('　'):'')+'</div></details>').join('')+'</section>').join('')+'</article>';
  built=true
 }
-function showGroup(){
+
+function showGroup(reset=true){
  const query=$('readerSearch').value, found=new Set(searchItems(query).map(t=>t.id));let shown=0;
  for(let [i,s]of Array.from(pages.querySelectorAll('section')).entries()){
   let eligible=+group.value===0||+group.value===i+1,visible=0;
-  for(let d of s.querySelectorAll('details[id^="entry"]')){d.hidden=!found.has(Number(d.id.slice(5)));if(!d.hidden)visible++;}
-  s.hidden=!eligible||!visible;if(eligible)shown+=visible;
+  for(let d of s.querySelectorAll('details[id^="entry"]')){
+   let id=Number(d.id.slice(5)),matches=eligible&&found.has(id),reveal=id===revealId;
+   d.hidden=!matches&&!reveal;if(matches){shown++;visible++;}else if(reveal)visible++;
+  }
+  s.hidden=!visible;
  }
- $('intro').hidden=group.value!=='0'||!!query.trim();$('readerSearchCount').textContent=objections(shown);pages.scrollTop=0
+ $('intro').hidden=group.value!=='0'||!!query.trim();
+ $('readerSearchCount').textContent=objections(shown)+(revealId&&!found.has(revealId)||revealId&&+group.value&&src(revealId).g!==+group.value?' + связанное':'');
+ if(reset)pages.scrollTop=0;
 }
-group.onchange=showGroup;$('readerSearch').oninput=showGroup;
+group.onchange=()=>{revealId=null;showGroup()};$('readerSearch').oninput=()=>{revealId=null;showGroup()};
+function mountCatalog(){
+ if(!built){buildReader();showGroup(false);}
+ reader.hidden=false;copy.appendChild(reader);pages.scrollTop=catalogScroll;
+ if(catalogSelected)requestAnimationFrame(()=>{if(route==='catalog')focusCatalogObject(catalogSelected);});
+}
+function parkCatalog(){
+ catalogScroll=pages.scrollTop;catalogWide=panel.classList.contains('wide');
+ reader.hidden=true;document.body.appendChild(reader);
+}
+function focusCatalogObject(id){
+ let obj=byID[id-1];if(!obj)return;
+ cancelAttack();active=para=null;focused=obj;camAmt=0;camFocus=null;swipeX=swipeY=0;vx=vy=0;
+ targetZoom=zoom;targetYaw=yaw;targetIncl=inclination;calc();
+ let bounds=panel.getBoundingClientRect(),stageBounds=stage.getBoundingClientRect(),point=posObj(obj);
+ let topPanel=bounds.left-stageBounds.left<40&&bounds.width>W*.8;
+ let tx=topPanel?W*.5:max(40,(bounds.left-stageBounds.left)*.5);
+ let ty=topPanel?max(60,(bounds.top-stageBounds.top+topMargin)*.5):cy;
+ wantedX=panX+tx-point.x;wantedY=panY+ty-point.y;clampPan();
+ clearHover();redo=true;
+}
+function selectCatalog(id,{remember=true,scroll=null}={}){
+ let t=src(id);if(!t)return;
+ if(route!=='catalog')openRoute('catalog');
+ if(remember&&catalogSelected&&catalogSelected!==id){catalogHistory.push({id:catalogSelected,scroll:pages.scrollTop});if(catalogHistory.length>60)catalogHistory.shift();}
+ let target=$('entry'+id);if(!target)return;
+ if(target.hidden||target.closest('section').hidden){revealId=id;showGroup(false);}
+ catalogSelected=id;target.open=true;
+ for(let d of pages.querySelectorAll('details[id^="entry"].selected'))d.classList.toggle('selected',d===target);
+ target.classList.add('selected');
+ setStable(id,true);focusCatalogObject(id);
+ $('back').hidden=!hist.length&&!catalogHistory.length;
+ $('announce').textContent=key(id)+' · '+t.q;
+ if(scroll!=null)pages.scrollTop=scroll;
+ else{target.querySelector('summary').focus({preventScroll:true});pages.scrollTop+=target.getBoundingClientRect().top-pages.getBoundingClientRect().top-8;}
+}
 pages.onclick=e=>{
  let b=e.target.closest('button[data-go]');
- if(!b)return;
- let n=Number(b.dataset.go.slice(1)),target=$('entry'+n);
- if(target.hidden||(+group.value&&src(n).g!==+group.value)){$('readerSearch').value='';group.value='0';showGroup()}
- target.open=true;setStable(n,true);target.querySelector('summary').focus({preventScroll:true});target.scrollIntoView({block:'start'})
+ if(b){selectCatalog(Number(b.dataset.go.slice(1)));return;}
+ let summary=e.target.closest('summary'),entry=summary?.parentElement;
+ if(entry?.id.startsWith('entry')&&!entry.open){let id=Number(entry.id.slice(5));requestAnimationFrame(()=>{if(route==='catalog'&&entry.open&&catalogSelected!==id)selectCatalog(id,{scroll:pages.scrollTop});});}
 };
+panel.addEventListener('transitionend',e=>{if(route==='catalog'&&catalogSelected&&e.target===panel&&['top','width'].includes(e.propertyName))focusCatalogObject(catalogSelected);});
 function openReader(id=null){
- if(!built){buildReader();showGroup();}
- if(!reader.open){reader.showModal();stage.classList.add('reading');}
- if(id){$('readerSearch').value='';group.value='0';showGroup();let target=$('entry'+id);target.open=true;setStable(id,true);target.querySelector('summary').focus({preventScroll:true});target.scrollIntoView({block:'start'});}
- else setStable(null);
+ if(route!=='catalog')openRoute('catalog');
+ if(id)selectCatalog(id,{remember:false});
 }
-$('reading').onclick=()=>openReader();
-pages.addEventListener('toggle',e=>{if(reader.open&&e.target.id?.startsWith('entry')&&e.target.open)setStable(Number(e.target.id.slice(5)),true);},true);
-$('leave').onclick=()=>reader.close();
-reader.onclose=()=>{if(!reader.open){stage.classList.remove('reading');setStable(focused?.it.id||null);}lastFrame=0;redo=true};
-function followHash(){let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else {if(reader.open)reader.close();openRoute('o'+id);}}
+$('reading').onclick=()=>route==='catalog'?closeAll():openReader();
+function followHash(){let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else openRoute('o'+id);}
 addEventListener('hashchange',()=>{if(canRun)followHash();});
 
 
@@ -1953,7 +1985,7 @@ function setupScreen(){
   let before=0;
   box.addEventListener('touchstart',e=>{before=e.touches[0].clientY},{passive:true});
   box.addEventListener('touchmove',e=>{
-   if(e.touches.length!==1)return;
+   if(e.touches.length!==1||box===copy&&pages.contains(e.target))return;
    const y=e.touches[0].clientY,dy=y-before;before=y;
    if((dy>0&&box.scrollTop<=0)||(dy<0&&box.scrollTop+box.clientHeight>=box.scrollHeight-1))prevent(e)
   },blocking)
@@ -2115,7 +2147,7 @@ function listen(){
  window.addEventListener('blur',()=>{pointerCache.clear();gesture=false;dial=zoomNode=prevSpan=tipC=null;vx=vy=0;clearHover()});
  document.addEventListener('visibilitychange',()=>{lastFrame=0;redo=true});
  window.addEventListener('keydown',e=>{
-  if($('reader').open||e.ctrlKey||e.altKey||e.metaKey||!canRun||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+  if(e.ctrlKey||e.altKey||e.metaKey||!canRun||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
   if(e.key==='Escape'){if(nativeFull())return;if(route)previous();else origin();return}
   if(e.target.closest?.('button,a,summary')&&['Enter',' '].includes(e.key))return;
   if(e.target.closest?.('#copy')&&[' ','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
@@ -2156,7 +2188,7 @@ function updateButtons(){
 }
 function loop(ms){
  requestAnimationFrame(loop);
- if(!canRun||document.hidden||$('reader').open)return;
+ if(!canRun||document.hidden)return;
  let er=(ms-lastFrame)*.001;
  if(er<.031&&!gesture&&!redo&&moving<.0005&&!trav)return;
  let dt=lastFrame?limit(er,.001,.076):.017;lastFrame=ms;
