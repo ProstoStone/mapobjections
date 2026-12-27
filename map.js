@@ -581,7 +581,7 @@ function thesisMarks(p){
    glow('#ffa423',q.x,q.y,size*1.1,.77);
    dot(q.x,q.y,bold?3.55:small?2.29:2.71,pale,1);
    mark(o,q.x,q.y,max(size+5,small?13:15),5);
-   if(zoom>1.31||flat>.5||bold||normal>.8&&scale>.72)roman.push([o,q,base]);
+   thesisPoints.push([o,q,base]);
  }
 }
 function coreRadius(){return max(12,38*scale*(1+.07*flat-.23*holo+.14*sphere))}
@@ -1229,7 +1229,7 @@ function passes(){
  }
 }
 
-let roman=[],labels=[],avoid=[],subSpots=[];
+let thesisPoints=[],labels=[],avoid=[],subSpots=[];
 function labelFits(x,y,w,h,boxes=avoid){
  return x-w*.5>9&&x+w*.5<W-9&&y>(touchMap?touchTop+6:topMargin*(small?1.3:.88))&&y<(touchMap?touchBottom-3:H-(pocket?45:small?76:81))&&!boxes.some(b=>abs(b.x-x)<(b.w+w)*.5&&abs(b.y-y)<(b.h+h)*.5)
 }
@@ -1272,6 +1272,33 @@ function tagPlanet(o,p,r,center){
  avoid.push(lab);labels.push({...lab,o})
 }
 function visible(p,r){return p.x>-r&&p.y>-r&&p.x<W+r&&p.y<H+r}
+function drawThesisLabels(center,rad,alpha){
+ if(alpha<.02)return;
+ const fs=small?11:12, w=small?54:60, h=18;
+ const reserved=[...avoid,{x:center.x,y:center.y,w:2*rad,h:2*rad}];
+ for(const [,p,r] of thesisPoints)reserved.push({x:p.x,y:p.y,w:2*r+4,h:2*r+4});
+ for(const [o,p,r] of thesisPoints){
+  if(!visible(p,r))continue;
+  const dx=r+w/2+3,dy=r+h/2+3;
+  const side=p.x<center.x?-1:1;
+  let best,score=Infinity;
+  for(const [u,v] of [[0,-1],[0,1],[side,0],[-side,0],[side*.75,-1],[-side*.75,-1],[side*.75,1],[-side*.75,1],[0,-2],[0,2],[side,-2],[-side,-2],[side,2],[-side,2]]){
+   const x=limit(p.x+u*dx,w/2+4,W-w/2-4),y=limit(p.y+v*dy,h/2+3,H-h/2-3);
+   let cost=labelFits(x,y,w,h,[])?0:20;
+   for(const b of reserved)if(abs(b.x-x)<(b.w+w)/2&&abs(b.y-y)<(b.h+h)/2)cost+=100;
+   for(const b of avoid)if(abs(b.x-x)<(b.w+w)/2&&abs(b.y-y)<(b.h+h)/2)cost+=1;
+   if(cost<score){best={x,y,w,h,o};score=cost}
+   if(!cost)break;
+  }
+  const {x,y}=best;
+  const ex=limit(p.x,x-w/2+3,x+w/2-3),ey=limit(p.y,y-h/2+2,y+h/2-2);
+  const a=Math.atan2(ey-p.y,ex-p.x);
+  seg(p.x+r*cos(a),p.y+r*sin(a),ex,ey,'#ffcf80',1,.75*alpha);
+  textLabel(o.name,x,y,fs,hover===o?'#fff9df':'#ffe1a3',alpha,0,600);
+  reserved.push(best);avoid.push(best);labels.push(best)
+ }
+ for(const [,p,r] of thesisPoints)avoid.push({x:p.x,y:p.y,w:2*r+4,h:2*r+4})
+}
 function drawNames(center){
  if(!enabledLabels)return;
  let rad=coreRadius(),alp=1-camAmt;
@@ -1282,19 +1309,13 @@ function drawNames(center){
   avoid.push({x:center.x,y:coreY,w:small?80:116,h:22});
   labels.push({x:center.x,y:coreY,w:small?80:118,h:24,o:HUB})
  }
+ drawThesisLabels(center,rad,alp);
  for(let o of LOCS){
    let p=atNode(o),r=planetSize(o,p);avoid.push({x:p.x,y:p.y,w:2*r+5,h:2*r+5});
  }
  tagStation();
  if(mfBox)avoid.push(mfBox);
  for(let o of LOCS){let p=atNode(o);tagPlanet(o,p,planetSize(o,p),center)}
- for(let [o,p,base]of roman){
-  let y=p.y-base-10;
-  if(!small&&labelFits(p.x,y,21,15)&&alp>.12){
-   textLabel(Th[o.i],p.x,y,10.7,pale,alp,.75,400,'center',true);
-   avoid.push({x:p.x,y,w:21,h:15})
-  }
- }
  for(let o of FAR){
   if(o===MF)continue;
   let p=atNode(o),label=o.name.toUpperCase(),w=label.length*8.46;
@@ -1417,7 +1438,7 @@ function drawInfoLayer(){
    subSpots.push({x:p.x,y:p.y,r,t,gap,slot:id,key:'slot'+id,kind:'slot',node:o,hue,inner});
  }
  if(o.kind!=='sector'&&o!==HUB&&o!==MF){
-   let tx=o.kind==='shell'?'Тезис '+Th[o.i]:o.name;
+   let tx=o.name;
    textLabel(tx.toUpperCase(),p.x,p.y+min(34,r*.22),min(13,r*.078),pale,a,r>165?1.7:.6)
  }
  inspectionBelt(o,p,r,a);
@@ -1426,7 +1447,7 @@ function draw(){
  if(!tex.sky)return;
  calc();background();
  inside=[];subSpots=[];mfBox=null;
- markers.length=labels.length=roman.length=avoid.length=hot.length=0;pointMap.clear();
+ markers.length=labels.length=thesisPoints.length=avoid.length=hot.length=0;pointMap.clear();
  c.setTransform(pix,0,0,pix,0,0);c.clearRect(0,0,W,H);
  c.globalAlpha=1;c.globalCompositeOperation='source-over';c.setLineDash([]);
  let star=atNode(HUB);
@@ -1508,7 +1529,7 @@ const baseURL=(id,title)=>'<a target="_blank" rel="noopener noreferrer" href="'+
 const countText=(n,one,two,many)=>n+' '+(n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many);
 const objections=n=>countText(n,'возражение','возражения','возражений');
 const sections=n=>countText(n,'параграф','параграфа','параграфов');
-const nameOf=o=>o.kind==='shell'?'Тезис '+Th[o.i]:o.name;
+const nameOf=o=>o.name;
 const eyebrow=$('eyebrow');
 let route='',hist=[],onReturn=null,baseCam=null;
 function disappear(){quiet.classList.add('quiet')}
