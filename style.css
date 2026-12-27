@@ -432,7 +432,7 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 
 /* Read the verified passage first; keep its pinned source directly alongside. */
 .source-pair{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;max-width:100%;margin-right:.16em}
-.source-pair .source-reader{white-space:normal;margin:0;font:inherit;min-width:0}
-.source-pair .source-pin{font-size:.92em;line-height:1;text-decoration:none;padding:2px 3px;border:1px solid #8da3bc55;border-radius:4px;flex-shrink:0}
-.source-pair .source-pin:hover{border-color:var(--gold)}
+#copy .source-pair .source-reader{white-space:normal;margin:0;font:inherit;min-width:0;line-height:1.35;padding:2px 4px;border:1px solid #8da3bc55;border-radius:4px;text-decoration:none}
+#copy .source-pair .source-reader:hover{border-color:var(--gold)}
+#copy .source-pair .source-pin{font-size:.92em;line-height:1;text-decoration:none;padding:2px 3px;flex-shrink:0}
 #readerEmpty{margin:18px 4px;color:var(--muted,var(--fade));line-height:1.55}
