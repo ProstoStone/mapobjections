@@ -1525,7 +1525,41 @@ function briefAnswer(t){
 const panel=$('panel'),copy=$('copy'),stage=$('stage'),tip=$('tip'),modals=$('views').querySelectorAll('button'),quiet=$('hint');
 const uiIcon=(id,small=false)=>'<svg aria-hidden="true"'+(small?' class="tiny"':'')+'><use href="#i-'+id+'"/></svg>';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const baseURL=(id,title)=>'<a target="_blank" rel="noopener noreferrer" href="'+DATA.ref[id]+'">'+esc(title)+' ↗</a>';
+const baseURL=(id,title)=>'<a target="_blank" rel="noopener noreferrer" href="'+DATA.ref[id]+'">'+esc(title)+' ↗</a>'+readerAnchor(id[0]==='T'?id:'МЯ § '+id);
+const readerDest={"МЯ § 1.1":"model-2.html#consequence-1-1","МЯ § 1.1.1":"model-2.html#consequence-1-1-1","МЯ § 1.1.2":"model-2.html#consequence-1-1-2","МЯ § 1.1.3":"model-2.html#consequence-1-1-3","МЯ § 1.1.4":"model-2.html#consequence-1-1-4","МЯ § 1.1.5":"model-2.html#consequence-1-1-5","МЯ § 1.1.6":"model-2.html#consequence-1-1-6","МЯ § 1.1.7":"model-2.html#consequence-1-1-7","МЯ § 1.1.7.1":"model-2.html#consequence-1-1-7-1","МЯ § 1.1.7.2":"model-2.html#consequence-1-1-7-2","МЯ § 1.1.7.3":"model-2.html#consequence-1-1-7-3","МЯ § 1.1.7.4":"model-2.html#consequence-1-1-7-4","МЯ § 1.1.7.5":"model-2.html#consequence-1-1-7-5","МЯ § 1.1.8":"model-2.html#consequence-1-1-8","МЯ § 1.1.9":"model-2.html#consequence-1-1-9","МЯ § 1.1.10":"model-2.html#consequence-1-1-10","МЯ § 1.1.11":"model-2.html#consequence-1-1-11","МЯ § 1.2":"model-2.html#consequence-1-2","МЯ § 1.2.1":"model-2.html#consequence-1-2-1","МЯ § 1.2.2":"model-2.html#consequence-1-2-2","МЯ § 1.2.3":"model-2.html#consequence-1-2-3","МЯ § 1.2.4":"model-2.html#consequence-1-2-4","МЯ § 1.2.5":"model-2.html#consequence-1-2-5","МЯ § 1.2.6":"model-2.html#consequence-1-2-6","МЯ § 1.2.7":"model-2.html#consequence-1-2-7","МЯ § 1.2.8":"model-2.html#consequence-1-2-8","МЯ § 1.3":"model-2.html#consequence-1-3","МЯ § 1.3.1":"model-2.html#consequence-1-3-1","МЯ § 1.3.2":"model-2.html#consequence-1-3-2","МЯ § 1.4":"model-2.html#consequence-1-4","МЯ § 1.4.1":"model-2.html#consequence-1-4-1","МЯ § 1.4.2":"model-2.html#consequence-1-4-2","МЯ § 1.4.3":"model-2.html#consequence-1-4-3","МЯ § 1.4.4":"model-2.html#consequence-1-4-4","МЯ § 2.1":"model-2.html#consequence-2-1","МЯ § 2.1.1":"model-2.html#consequence-2-1-1","МЯ § 2.1.2":"model-2.html#consequence-2-1-2","МЯ § 2.1.3":"model-2.html#consequence-2-1-3","МЯ § 2.1.4":"model-2.html#consequence-2-1-4","МЯ § 2.1.5":"model-2.html#consequence-2-1-5","МЯ § 2.1.6":"model-2.html#consequence-2-1-6","МЯ § 2.1.7":"model-2.html#consequence-2-1-7","МЯ § 2.2":"model-2.html#consequence-2-2","МЯ § 2.2.1":"model-2.html#consequence-2-2-1","МЯ § 2.2.2":"model-2.html#consequence-2-2-2","МЯ § 2.2.3":"model-2.html#consequence-2-2-3","МЯ § 2.2.4":"model-2.html#consequence-2-2-4","МЯ § 2.2.5":"model-2.html#consequence-2-2-5","МЯ § 2.2.6":"model-2.html#consequence-2-2-6","МЯ § 3.1":"model-2.html#consequence-3-1","МЯ § 3.2":"model-2.html#consequence-3-2","МЯ § 3.3":"model-2.html#consequence-3-3","МЯ § 3.4":"model-2.html#consequence-3-4","МЯ § 3.5":"model-2.html#consequence-3-5","МЯ § 3.6":"model-2.html#consequence-3-6","МЯ § 3.7":"model-2.html#consequence-3-7","МЯ § 3.8":"model-2.html#consequence-3-8","МЯ § 3.9":"model-2.html#consequence-3-9","МЯ § 4.1":"model-2.html#consequence-4-1","МЯ § 4.1.1":"model-2.html#consequence-4-1-1","МЯ § 4.1.2":"model-2.html#consequence-4-1-2","МЯ § 4.1.3":"model-2.html#consequence-4-1-3","МЯ § 4.2":"model-2.html#consequence-4-2","МЯ § 4.2.1":"model-2.html#consequence-4-2-1","МЯ § 4.2.2":"model-2.html#consequence-4-2-2","МЯ § 4.2.3":"model-2.html#consequence-4-2-3","МЯ § 5.1":"model-3.html#consequence-5-1","МЯ § 5.2":"model-3.html#consequence-5-2","МЯ § 5.3":"model-3.html#consequence-5-3","МЯ § 5.4":"model-3.html#consequence-5-4","МЯ § 5.5":"model-3.html#consequence-5-5","МЯ § 5.6":"model-3.html#consequence-5-6","МЯ § 5.7":"model-3.html#consequence-5-7","МЯ § 5.8":"model-3.html#consequence-5-8","МЯ § 5.9":"model-3.html#consequence-5-9","МЯ § 6.1":"model-3.html#consequence-6-1","МЯ § 6.2":"model-3.html#consequence-6-2","МЯ § 6.3":"model-3.html#consequence-6-3","МЯ § 6.4":"model-3.html#consequence-6-4","МЯ § 6.5":"model-3.html#consequence-6-5","МЯ § 6.6":"model-3.html#consequence-6-6","МЯ § 6.7":"model-3.html#consequence-6-7","МЯ § 6.8":"model-3.html#consequence-6-8","МЯ § 6.9":"model-3.html#consequence-6-9","МЯ § 6.10":"model-3.html#consequence-6-10","МЯ § 6.11":"model-3.html#consequence-6-11","МЯ § 6.12":"model-3.html#consequence-6-12","МЯ § 7.1":"model-3.html#consequence-7-1","МЯ § 7.2":"model-3.html#consequence-7-2","МЯ § 7.3":"model-3.html#consequence-7-3","МЯ § 7.4":"model-3.html#consequence-7-4","МЯ § 7.5":"model-3.html#consequence-7-5","МЯ § 7.6":"model-3.html#consequence-7-6","МЯ § 7.7":"model-3.html#consequence-7-7","МЯ § 7.8":"model-3.html#consequence-7-8","МЯ § 7.9":"model-3.html#consequence-7-9","МЯ § 7.10":"model-3.html#consequence-7-10","МФ § 1.1":"monophenomenalism-1.html#mf-reader-h3-1","МФ § 1.2":"monophenomenalism-1.html#mf-reader-h3-2","МФ § 1.3":"monophenomenalism-1.html#mf-reader-h3-3","МФ § 1.4":"monophenomenalism-1.html#mf-reader-h3-4","МФ § 2.1":"monophenomenalism-1.html#mf-reader-h3-5","МФ § 2.2":"monophenomenalism-1.html#mf-reader-h3-6","МФ § 2.3":"monophenomenalism-1.html#mf-reader-h3-7","МФ § 2.4":"monophenomenalism-1.html#mf-reader-h3-8","МФ § 2.5":"monophenomenalism-1.html#mf-reader-h3-9","МФ § 3.1":"monophenomenalism-2.html#mf-reader-h3-1","МФ § 3.2":"monophenomenalism-2.html#mf-reader-h3-2","МФ § 3.3":"monophenomenalism-2.html#mf-reader-h3-3","МФ § 3.4":"monophenomenalism-2.html#mf-reader-h3-4","МФ § 3.5":"monophenomenalism-2.html#mf-reader-h3-5","МФ § 4.1":"monophenomenalism-2.html#mf-reader-h3-6","МФ § 4.2":"monophenomenalism-2.html#mf-reader-h3-7","МФ § 4.3":"monophenomenalism-2.html#mf-reader-h3-8","МФ § 4.4":"monophenomenalism-2.html#mf-reader-h3-9","МФ § 4.5":"monophenomenalism-2.html#mf-reader-h3-10","МФ § 4.6":"monophenomenalism-2.html#mf-reader-h3-11","МФ § 4.7":"monophenomenalism-2.html#mf-reader-h3-12","МФ § 4.8":"monophenomenalism-2.html#mf-reader-h3-13","МФ § 5.1":"monophenomenalism-2.html#mf-reader-h3-14","МФ § 5.2":"monophenomenalism-2.html#mf-reader-h3-15","МФ § 5.3":"monophenomenalism-2.html#mf-reader-h3-16","МФ § 5.4":"monophenomenalism-2.html#mf-reader-h3-17","МФ § 6.1":"monophenomenalism-3.html#mf-reader-h3-1","МФ § 6.2":"monophenomenalism-3.html#mf-reader-h3-2","МФ § 6.3":"monophenomenalism-3.html#mf-reader-h3-3","МФ § 6.4":"monophenomenalism-3.html#mf-reader-h3-4","МФ § 6.5":"monophenomenalism-3.html#mf-reader-h3-5","МФ § 6.6":"monophenomenalism-3.html#mf-reader-h3-6","МФ § 6.7":"monophenomenalism-3.html#mf-reader-h3-7","МФ § 6.8":"monophenomenalism-3.html#mf-reader-h3-8","МФ § 7.1":"monophenomenalism-3.html#mf-reader-h3-9","МФ § 7.2":"monophenomenalism-3.html#mf-reader-h3-10","МФ § 7.3":"monophenomenalism-3.html#mf-reader-h3-11","МФ § 7.4":"monophenomenalism-3.html#mf-reader-h3-12","МФ § 7.5":"monophenomenalism-3.html#mf-reader-h3-13","МФ § 7.6":"monophenomenalism-3.html#mf-reader-h3-14","РК I.1":"working_map-1.html#i-1","РК I.2":"working_map-1.html#i-2","РК I.3":"working_map-1.html#i-3","РК I.4":"working_map-1.html#i-4","РК I.5":"working_map-1.html#i-5","РК I.6":"working_map-1.html#i-6","РК I.7":"working_map-1.html#i-7","РК I.8":"working_map-1.html#i-8","РК I.9":"working_map-1.html#i-9","РК I.10":"working_map-1.html#i-10","РК I.11":"working_map-1.html#i-11","РК I.12":"working_map-1.html#i-12","РК II.0":"working_map-2.html#ii-0","РК II.1":"working_map-2.html#ii-1","РК II.2":"working_map-2.html#ii-2","РК II.3":"working_map-2.html#ii-3","РК II.4":"working_map-2.html#ii-4","РК II.5":"working_map-2.html#ii-5","РК II.6":"working_map-2.html#ii-6","РК II.7":"working_map-2.html#ii-7","РК II.8":"working_map-2.html#ii-8","РК II.9":"working_map-2.html#ii-9","РК II.10":"working_map-2.html#ii-10","РК II.11":"working_map-2.html#ii-11","РК II.12":"working_map-2.html#ii-12","РК II.13":"working_map-2.html#ii-13","РК II.14":"working_map-2.html#ii-14","РК II.15":"working_map-2.html#ii-15","РК II.16":"working_map-2.html#ii-16","РК II.17":"working_map-2.html#ii-17","РК III.1":"working_map-3.html#iii-1","РК III.2":"working_map-3.html#iii-2","РК III.3":"working_map-3.html#iii-3","РК III.4":"working_map-3.html#iii-4","РК III.5":"working_map-3.html#iii-5","РК III.6":"working_map-3.html#iii-6","РК III.7":"working_map-3.html#iii-7","РК III.8":"working_map-3.html#iii-8","РК III.9":"working_map-3.html#iii-9","РК III.10":"working_map-3.html#iii-10","РК III.11":"working_map-3.html#iii-11","РК III.12":"working_map-3.html#iii-12","РК III.13":"working_map-3.html#iii-13","РК IV.1":"working_map-3.html#iv-1","РК IV.2":"working_map-3.html#iv-2","РК IV.3":"working_map-3.html#iv-3","РК IV.4":"working_map-3.html#iv-4","РК IV.5":"working_map-3.html#iv-5","РК IV.6":"working_map-3.html#iv-6","РК IV.7":"working_map-3.html#iv-7","Т1":"model-1.html#mf-reader-h2-3","Т2":"model-1.html#mf-reader-h2-3","Т3":"model-1.html#mf-reader-h2-3","Т4":"model-1.html#mf-reader-h2-3","Т5":"model-1.html#mf-reader-h2-3","МЯ · введение":"model-1.html#mf-reader-h2-2","МЯ · определения":"model-1.html#mf-reader-h2-4","МЯ термины":"model-1.html#mf-reader-h2-4","МЯ · модель одной строкой":"model-3.html#mf-reader-h2-1","МЯ запись в одну строку":"model-3.html#mf-reader-h2-1","МЯ пример с чайником":"model-3.html#mf-reader-h4-33","Чайник":"model-3.html#mf-reader-h4-33","МЯ · «Чайник»":"model-3.html#mf-reader-h4-33","Сомнение":"model-3.html#mf-reader-h4-39","МЯ проверка сомнения":"model-3.html#mf-reader-h4-39","Другие вселенные":"model-3.html#mf-reader-h4-40","МЯ другие вселенные":"model-3.html#mf-reader-h4-40","Сон":"model-3.html#mf-reader-h4-38","МЯ проверка сна":"model-3.html#mf-reader-h4-38","Фильм":"model-3.html#mf-reader-h4-37","РК · III.9":"working_map-3.html#iii-9","РК · «Рабочая карта», III.9":"working_map-3.html#iii-9"};
+const readerBase='https://prostostone.github.io/Monophenomenalism/';
+function readerAnchor(label,source=''){
+ let dest=label==='МЯ на английском'?(source.includes('model_en.txt#L426-L436')?'model_en-3.html#consequence-6-1':source.includes('model_en.txt#L547-L553')?"model_en-3.html#mf-reader-h4-39":null):readerDest[label];
+ return dest?' <a class="source-reader" href="'+readerBase+dest+'" aria-label="Читать раздел: '+esc(label)+'">читать</a>':'';
+}
+function citations(t){
+ return t.cit.replace(/<a\b[^>]*>([^<]+)<\/a>/g,(a,label)=>a+readerAnchor(label,a));
+}
+const searchNorm=v=>String(v||'').toLowerCase().replace(/ё/g,'е').replace(/<[^>]*>/g,' ').replace(/[^\p{L}\p{N}.]+/gu,' ').trim();
+const searchIndex=items.map(t=>({t,terms:searchNorm([key(t.id),t.q,t.a,t.body,DATA.groups[t.g-1],DATA.types[t.k],...t.targets.flatMap(p=>[p,DATA.paras[p]||'']),t.main,DATA.paras[t.main]||'',t.cit].join(' '))}));
+function searchItems(query){
+ let raw=query.trim(),cr=raw.match(/^cr[\s-]*(\d{1,3})$/i);
+ if(cr)return items.filter(t=>t.id===Number(cr[1]));
+ let paraQuery=raw.match(/^§?\s*(\d+(?:\.\d+)+)\s*$/);
+ if(paraQuery)return items.filter(t=>t.targets.includes(paraQuery[1])||t.main===paraQuery[1]);
+ let words=searchNorm(raw).split(/\s+/).filter(Boolean);
+ return searchIndex.filter(x=>words.every(w=>x.terms.includes(w))).map(x=>x.t);
+}
+let mapQuery='';
+const stableHash=(id,reading=false)=>'#'+(reading?'read-':'')+key(id);
+function setStable(id,reading=false){
+ let hash=id?stableHash(id,reading):'';
+ if(location.hash===hash)return;
+ history.replaceState(history.state,'',location.pathname+location.search+hash);
+}
+function directLink(id,reading=false){
+ return '<a class="direct-link" href="'+stableHash(id,reading)+'" title="Постоянный адрес '+key(id)+'">Ссылка на '+key(id)+'</a>';
+}
+function searchRows(){
+ let matches=searchItems(mapQuery);
+ return '<p class="note">'+objections(matches.length)+'</p>'+matches.map(t=>row('o'+t.id,esc(t.q),idx(key(t.id)))).join('');
+}
+
 const countText=(n,one,two,many)=>n+' '+(n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many);
 const objections=n=>countText(n,'возражение','возражения','возражений');
 const sections=n=>countText(n,'параграф','параграфа','параграфов');
@@ -1583,16 +1617,19 @@ function getContent(path){
   +head('Модель явления · 97 параграфов')+LOCS.map(nodeRow).join('')
   +head('Работы и материалы')+FAR.slice(1).map(nodeRow).join('')
   +note('Числа показывают, сколько возражений связано с каждым разделом. Одно возражение может касаться нескольких разделов.');
+ }else if(path==='search'){
+  label='Локальный поиск';
+  html=title('Найти возражение',true)+'<label class="sr" for="mapSearchInput">Поиск по возражениям</label><input type="search" id="mapSearchInput" class="objection-search" placeholder="CR-119, § 6.1, тема или слово" autocomplete="off" value="'+esc(mapQuery)+'"><div id="mapSearchResults" aria-live="polite">'+searchRows()+'</div>';
  }else if(path==='all'){
   label='Каталог · 204';
   html=title('Все возражения',true)+note('Откройте вопрос, чтобы увидеть его цель на карте.')+itemRows(items);
  }else if(kind==='o'){
   selectedItem=byID[Number(id)-1];let b=selectedItem,t=b.it,o=b.node;
   label=key(t.id)+' · '+DATA.types[t.k];accent=o.hue;
-  html=objectionLabel+title(t.q)+briefAnswer(t)
+  html=objectionLabel+title(t.q)+directLink(t.id)+briefAnswer(t)
    +head('Куда направлено')+placeRow(b)
    +'<div class="flex pairs">'+actionBtn('replay',b.form==='ship'?'Выстрел':'Траектория','replay')+'<button class="action" data-go="o'+(t.id%items.length+1)+'">'+key(t.id%items.length+1)+uiIcon('next')+'</button></div>'
-   +'<details id="fullText"><summary>Подробный разбор</summary><div class="cite">'+t.cit+'</div>'+t.body+'</details>';
+   +'<details id="fullText"><summary>Подробный разбор</summary><div class="cite">'+citations(t)+'</div>'+t.body+'</details>';
   if(t.other.length)html+=head('Связанные вопросы')+itemRows(t.other.map(src));
  }else{
   let o=kind==='p'?DICT[id[0]]:DICT[id];if(!o)return null;
@@ -1648,6 +1685,7 @@ function openRoute(next,restore=null,replace=false){
    if(hist.length>60)hist.shift()
  }
  route=next;active=state.activeNode;focused=state.selectedItem;para=state.sectionKey;
+ if(!reader.open)setStable(focused?.it.id||null);
  let node=active||focused?.node||null;
  if(focused){
    vx=vy=0;targetZoom=zoom;targetYaw=yaw;targetIncl=inclination;wantedX=panX;wantedY=panY;
@@ -1668,8 +1706,9 @@ function openRoute(next,restore=null,replace=false){
  copy.innerHTML=state.html;
  if(restore?.full&&$('fullText'))$('fullText').open=true;
  copy.scrollTop=restore?.scroll||0;
+ if(route==='search'&&!restore)$('mapSearchInput')?.focus({preventScroll:true});
  $('announce').textContent=state.label+' · '+copy.querySelector('h2').textContent;
- if(document.activeElement!==cvs&&document.activeElement?.closest?.('button')||document.activeElement===document.body)copy.focus({preventScroll:true});
+ if(route!=='search'&&(document.activeElement!==cvs&&document.activeElement?.closest?.('button')||document.activeElement===document.body))copy.focus({preventScroll:true});
  clearHover();disappear();redo=true
 }
 let fromMap=false;
@@ -1696,6 +1735,7 @@ function closeAll(rewind=true){
  if(!route)return;
  if(baseCam&&rewind){targetZoom=baseCam.z;wantedX=baseCam.x;wantedY=baseCam.y}
  baseCam=null;active=para=focused=trav=null;route='';hist.length=0;
+ if(!reader.open)setStable(null);
  if(panel.contains(document.activeElement))(onReturn?.isConnected&&onReturn!==document.body?onReturn:cvs).focus({preventScroll:true});
  panel.hidden=true;stage.classList.remove('inspect');copy.innerHTML='';
  $('layers').setAttribute('aria-expanded','false');
@@ -1716,6 +1756,8 @@ copy.addEventListener('click',e=>{
  let but=e.target.closest('[data-go]');if(!but)return;
  openRoute(but.dataset.go)
 });
+$('searchMap').onclick=()=>route==='search'?previous():openRoute('search');
+copy.addEventListener('input',e=>{if(e.target.id==='mapSearchInput'){mapQuery=e.target.value;$('mapSearchResults').innerHTML=searchRows();}});
 $('layers').onclick=()=>route==='dir'?closeAll():openRoute('dir');
 $('help').onclick=()=>route==='guide'?previous():openRoute('guide');
 $('back').onclick=previous;
@@ -1758,28 +1800,38 @@ let built=false;
 function buildReader(){
  group.innerHTML='<option value="0">Все разделы</option>'+DATA.groups.map((s,i)=>'<option value="'+(i+1)+'">'+esc(s)+'</option>').join('');
  pages.innerHTML='<article><div id="intro"><small>Монофеноменализм · Модель явления</small><h2>Карта возражений</h2><p>204 вопроса в 16 разделах. Откройте любой вопрос, чтобы прочесть возражение, разбор и источники.</p><details class="preface"><summary>Пять тезисов</summary>'+NODES.map(o=>'<p>'+baseURL(o.id,Th[o.i])+'　'+esc(o.text)+'</p>').join('')+'</details></div>'+
- DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'+items.filter(t=>t.g===i+1).map(t=>'<details id="entry'+t.id+'"><summary><small>'+pad(t.id,3)+'</small><span>'+objectionLabel+esc(t.q)+'</span></summary><div class="readbody">'+briefAnswer(t)+'<div class="cite">'+t.cit+'</div>'+t.body+(t.other.length?'<h4>Связанные вопросы</h4>'+t.other.map(n=>'<button class="ref" data-go="o'+n+'">'+key(n)+'</button>').join('　'):'')+'</div></details>').join('')+'</section>').join('')+'</article>';
+ DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'+items.filter(t=>t.g===i+1).map(t=>'<details id="entry'+t.id+'"><summary><small>'+pad(t.id,3)+'</small><span>'+objectionLabel+esc(t.q)+'</span></summary><div class="readbody">'+directLink(t.id,true)+briefAnswer(t)+'<div class="cite">'+citations(t)+'</div>'+t.body+(t.other.length?'<h4>Связанные вопросы</h4>'+t.other.map(n=>'<button class="ref" data-go="o'+n+'">'+key(n)+'</button>').join('　'):'')+'</div></details>').join('')+'</section>').join('')+'</article>';
  built=true
 }
 function showGroup(){
- for(let [i,s]of Array.from(pages.querySelectorAll('section')).entries())s.hidden=+group.value!==0&&+group.value!==i+1;
- $('intro').hidden=group.value!=='0';pages.scrollTop=0
+ const query=$('readerSearch').value, found=new Set(searchItems(query).map(t=>t.id));let shown=0;
+ for(let [i,s]of Array.from(pages.querySelectorAll('section')).entries()){
+  let eligible=+group.value===0||+group.value===i+1,visible=0;
+  for(let d of s.querySelectorAll('details[id^="entry"]')){d.hidden=!found.has(Number(d.id.slice(5)));if(!d.hidden)visible++;}
+  s.hidden=!eligible||!visible;if(eligible)shown+=visible;
+ }
+ $('intro').hidden=group.value!=='0'||!!query.trim();$('readerSearchCount').textContent=objections(shown);pages.scrollTop=0
 }
-group.onchange=showGroup;
+group.onchange=showGroup;$('readerSearch').oninput=showGroup;
 pages.onclick=e=>{
  let b=e.target.closest('button[data-go]');
  if(!b)return;
  let n=Number(b.dataset.go.slice(1)),target=$('entry'+n);
- if(+group.value&&src(n).g!==+group.value){group.value='0';showGroup()}
- target.open=true;target.querySelector('summary').focus({preventScroll:true});target.scrollIntoView({block:'start'})
+ if(target.hidden||(+group.value&&src(n).g!==+group.value)){$('readerSearch').value='';group.value='0';showGroup()}
+ target.open=true;setStable(n,true);target.querySelector('summary').focus({preventScroll:true});target.scrollIntoView({block:'start'})
 };
-$('reading').onclick=()=>{
- if(!built)buildReader();
- reader.showModal();
- stage.classList.add('reading')
-};
+function openReader(id=null){
+ if(!built){buildReader();showGroup();}
+ if(!reader.open){reader.showModal();stage.classList.add('reading');}
+ if(id){$('readerSearch').value='';group.value='0';showGroup();let target=$('entry'+id);target.open=true;setStable(id,true);target.querySelector('summary').focus({preventScroll:true});target.scrollIntoView({block:'start'});}
+ else setStable(null);
+}
+$('reading').onclick=()=>openReader();
+pages.addEventListener('toggle',e=>{if(reader.open&&e.target.id?.startsWith('entry')&&e.target.open)setStable(Number(e.target.id.slice(5)),true);},true);
 $('leave').onclick=()=>reader.close();
-reader.onclose=()=>{if(!reader.open)stage.classList.remove('reading');lastFrame=0;redo=true};
+reader.onclose=()=>{if(!reader.open){stage.classList.remove('reading');setStable(focused?.it.id||null);}lastFrame=0;redo=true};
+function followHash(){let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else {if(reader.open)reader.close();openRoute('o'+id);}}
+addEventListener('hashchange',()=>{if(canRun)followHash();});
 
 
 // The map is fixed. The browser needs a real, separate surface for collapsing its toolbars.
@@ -2063,7 +2115,7 @@ function listen(){
  window.addEventListener('blur',()=>{pointerCache.clear();gesture=false;dial=zoomNode=prevSpan=tipC=null;vx=vy=0;clearHover()});
  document.addEventListener('visibilitychange',()=>{lastFrame=0;redo=true});
  window.addEventListener('keydown',e=>{
-  if($('reader').open||e.ctrlKey||e.altKey||e.metaKey||!canRun)return;
+  if($('reader').open||e.ctrlKey||e.altKey||e.metaKey||!canRun||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
   if(e.key==='Escape'){if(nativeFull())return;if(route)previous();else origin();return}
   if(e.target.closest?.('button,a,summary')&&['Enter',' '].includes(e.key))return;
   if(e.target.closest?.('#copy')&&[' ','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
@@ -2161,7 +2213,7 @@ async function start(){
     tex.solar=size(size1,size1);let sc=tex.solar.getContext('2d');
     sc.imageSmoothingQuality='high';sc.drawImage(starImg,0,0,size1,size1);starImg=tex.solar;
   }
-  listen();draw();canRun=true;$('load').hidden=true;
+  listen();draw();canRun=true;$('load').hidden=true;followHash();
   setTimeout(disappear,12500);
   requestAnimationFrame(loop);
  }catch(e){
