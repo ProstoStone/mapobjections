@@ -6,18 +6,21 @@ layout: null
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Интерактивная карта монофеноменализма и «Модели явления». 204 возражения, ответы, разборы и ссылки на исходные тексты.">
+<meta name="description" content="204 возражения к монофеноменализму и «Модели явления». На карте у каждого вопроса есть ответ, оценка критики, вывод и ссылка на полную статью в Каталоге критики.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#030912">
 <meta name="color-scheme" content="dark">
 <title>Карта возражений — Монофеноменализм</title>
 <link rel="canonical" href="https://prostostone.github.io/mapobjections/">
+<link rel="alternate" hreflang="ru" href="https://prostostone.github.io/mapobjections/">
+<link rel="alternate" hreflang="en" href="https://prostostone.github.io/mapobjections/en/">
+<link rel="alternate" hreflang="x-default" href="https://prostostone.github.io/mapobjections/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23040c18'/%3E%3Cg fill='none' stroke='%23f8c56d' stroke-width='1.5'%3E%3Ccircle cx='20' cy='20' r='13'/%3E%3Cellipse cx='20' cy='20' rx='20' ry='7' transform='rotate(-28 20 20)'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='5' fill='%23ffdc97'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=catalog-polish-2">
+<link rel="stylesheet" href="style.css?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}">
 <link rel="preload" href="assets/sky.webp" as="image">
 <script defer src="catalog.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
-<script defer src="map.js?v=catalog-polish-3"></script>
+<script defer src="map.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
@@ -54,6 +57,7 @@ layout: null
 <div><h1>Карта возражений</h1><p>Монофеноменализм</p></div>
 </div>
 <div class="actions">
+<a id="language" class="circle glass" href="en/" lang="en" hreflang="en" aria-label="Switch to English" title="Switch to English">EN</a>
 <button type="button" class="glass" id="reading" aria-label="Читать списком" title="Каталог возражений"><svg viewBox="0 0 24 24"><path d="M7 6h14M7 12h14M7 18h14M3 6h.4M3 12h.4M3 18h.4"/></svg><span>Читать списком</span></button>
 <button type="button" class="circle glass" id="motion" title="Остановить движение" aria-label="Остановить движение"><svg><use href="#i-pause"/></svg></button>
 <button type="button" class="circle glass" id="help" title="Как читать карту" aria-label="Как читать карту"><svg><use href="#i-help"/></svg></button>

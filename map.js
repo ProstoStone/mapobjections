@@ -1,6 +1,8 @@
 (function(){
 'use strict';
 const DATA=mapCatalogue;
+const english=document.documentElement.lang==='en';
+const tr=(ru,en)=>english?en:ru;
 const assets={
   "sky": "assets/sky.webp",
   "sun": "assets/sun.webp",
@@ -22,16 +24,16 @@ let tex={},surface;
 let W=1400,H=900,pix=1,cx,cy,scale,sx,sy,ux,uy,sz,foo=0,ori=0;
 let panX=0,panY=0,wantedX=0,wantedY=0,swipeX=0,swipeY=0;
 let narrow=false, small=false, pocket=false,system=true;
-const modeNames=['Орбиты','Сфера','Секторы','Голограмма'];
-const titleCore='Явление',golds='#ffcd75',pale='#fff0c1',cold='#7cdfef';
+const modeNames=tr(['Орбиты','Сфера','Секторы','Голограмма'],['Orbits','Sphere','Sectors','Hologram']);
+const titleCore=tr('Явление','Phenomenon'),golds='#ffcd75',pale='#fff0c1',cold='#7cdfef';
 const RX=[119,145,171,197,223],Th=['I','II','III','IV','V'];
 const palette=['#ff9569','#72c9ce','#679bff','#ebb38e','#e8bf7b','#f4ddac','#8be4dd'];
 const LOCS=DATA.blocks.map((name,i)=>({id:''+(i+1),name,kind:'sector',i,hue:palette[i],a:(205+i*360/7)*D,r:[417,437,417,436,408,403,411][i],rad:[34,39,37,43,33,38,34][i]}));
 const HUB={id:'core',i:0,kind:'core',name:titleCore,hue:golds}; 
-const NODES=Th.map((n,i)=>({id:'T'+(i+1),kind:'shell',i,name:'Тезис '+(i+1),text:DATA.thesis[i],hue:golds,a:[-157,-60,12,126,198][i]*D,r:RX[i]}));
+const NODES=Th.map((n,i)=>({id:'T'+(i+1),kind:'shell',i,name:tr('Тезис ','Thesis ')+(i+1),text:DATA.thesis[i],hue:golds,a:[-157,-60,12,126,198][i]*D,r:RX[i]}));
 const FAR=[
- ['term','Термины',259,148],['mf','Монофеноменализм',299,328],['rk','Рабочая карта',528,186],
- ['ex','Примеры',560,22],['art','Статьи',598,285],['res','Исследования',646,153]
+ ['term',tr('Термины','Terms'),259,148],['mf',tr('Монофеноменализм','Monophenomenalism'),299,328],['rk',tr('Рабочая карта','Working Map'),528,186],
+ ['ex',tr('Примеры','Examples'),560,22],['art',tr('Статьи','Articles'),598,285],['res',tr('Исследования','Research'),646,153]
 ].map(([id,name,r,a],i)=>({id,kind:'sat',i,name,hue:'#a0c5e0',r,a:a*D}));
 const allNodes=[HUB,...NODES,...LOCS,...FAR],DICT=Object.fromEntries(allNodes.map(o=>[o.id,o]));
 const MF=DICT.mf;
@@ -886,7 +888,7 @@ function tagStation(){
  const power=1-camAmt;
  if(abs(i)>dx||abs(j)>dy)seg(x+i*.53,y+j*.53,x+i*.75,y+j*.75,MF.hue,.9,.78*power);
  glow('#080b19',tx,ty,ww*1.1,.96*power,.56);
- textLabel('МФ',tx,ty,fs,hover===MF?'#ffffff':'#e0d9ff',power,1.55,700);
+ textLabel(tr('МФ','MPh'),tx,ty,fs,hover===MF?'#ffffff':'#e0d9ff',power,1.55,700);
  const label={x:tx,y:ty,w:ww,h:hh,o:MF};
  labels.push(label);avoid.push(label)
 }
@@ -1305,7 +1307,7 @@ function drawNames(center){
  let coreY=center.y+rad+max(13,scale*21);
  if(alp>.01&&visible(center,rad+22)){
   glow('#06060b',center.x,coreY,80,.97,.34);
-  textLabel('ЯВЛЕНИЕ',center.x,coreY,small?11:narrow?12:14.5,pale,alp,small?2:3.26);
+  textLabel(tr('ЯВЛЕНИЕ','PHENOMENON'),center.x,coreY,small?11:narrow?12:14.5,pale,alp,small?2:3.26);
   avoid.push({x:center.x,y:coreY,w:small?80:116,h:22});
   labels.push({x:center.x,y:coreY,w:small?80:118,h:24,o:HUB})
  }
@@ -1411,7 +1413,7 @@ function drawInfoLayer(){
  }
  if(o===MF){
   drawStation({x:p.x,y:p.y-r*.055},r*.96*stationScale,true);
-  textLabel('МФ',p.x,p.y+r*.225,limit(r*.083,11,16),'#e5deff',a,1.8);
+  textLabel(tr('МФ','MPh'),p.x,p.y+r*.225,limit(r*.083,11,16),'#e5deff',a,1.8);
   if(r>146)textLabel(objections(o.links.length),p.x,p.y+r*.344,limit(r*.066,11,14),o.hue,a,.56,400)
  }else if(o.kind==='sat')station(o);
  ring(p.x,p.y,r,ringCol,.79,a*.52);
@@ -1531,30 +1533,39 @@ function pick(x,y){
  return best;
 }
 
-const objectionLabel='<span class="brief-label">Возражение</span>';
-function briefAnswer(t){
- return '<span class="brief-label">Ответ</span><p class="brief-answer">'+esc(t.a)+'</p>'
-  +'<span class="brief-label">Результат</span><div class="state">'+esc(DATA.states[t.s])+'</div>'
-}
 const panel=$('panel'),copy=$('copy'),stage=$('stage'),tip=$('tip'),modals=$('views').querySelectorAll('button'),quiet=$('hint');
 const uiIcon=(id,small=false)=>'<svg aria-hidden="true"'+(small?' class="tiny"':'')+'><use href="#i-'+id+'"/></svg>';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const baseURL=(id,title)=>sourcePair('<a target="_blank" rel="noopener noreferrer" href="'+DATA.ref[id]+'">'+esc(title)+' ↗</a>',title,id[0]==='T'?id:'МЯ § '+id);
-const readerDest={"МЯ § 1.1":"model-2.html#consequence-1-1","МЯ § 1.1.1":"model-2.html#consequence-1-1-1","МЯ § 1.1.2":"model-2.html#consequence-1-1-2","МЯ § 1.1.3":"model-2.html#consequence-1-1-3","МЯ § 1.1.4":"model-2.html#consequence-1-1-4","МЯ § 1.1.5":"model-2.html#consequence-1-1-5","МЯ § 1.1.6":"model-2.html#consequence-1-1-6","МЯ § 1.1.7":"model-2.html#consequence-1-1-7","МЯ § 1.1.7.1":"model-2.html#consequence-1-1-7-1","МЯ § 1.1.7.2":"model-2.html#consequence-1-1-7-2","МЯ § 1.1.7.3":"model-2.html#consequence-1-1-7-3","МЯ § 1.1.7.4":"model-2.html#consequence-1-1-7-4","МЯ § 1.1.7.5":"model-2.html#consequence-1-1-7-5","МЯ § 1.1.8":"model-2.html#consequence-1-1-8","МЯ § 1.1.9":"model-2.html#consequence-1-1-9","МЯ § 1.1.10":"model-2.html#consequence-1-1-10","МЯ § 1.1.11":"model-2.html#consequence-1-1-11","МЯ § 1.2":"model-2.html#consequence-1-2","МЯ § 1.2.1":"model-2.html#consequence-1-2-1","МЯ § 1.2.2":"model-2.html#consequence-1-2-2","МЯ § 1.2.3":"model-2.html#consequence-1-2-3","МЯ § 1.2.4":"model-2.html#consequence-1-2-4","МЯ § 1.2.5":"model-2.html#consequence-1-2-5","МЯ § 1.2.6":"model-2.html#consequence-1-2-6","МЯ § 1.2.7":"model-2.html#consequence-1-2-7","МЯ § 1.2.8":"model-2.html#consequence-1-2-8","МЯ § 1.3":"model-2.html#consequence-1-3","МЯ § 1.3.1":"model-2.html#consequence-1-3-1","МЯ § 1.3.2":"model-2.html#consequence-1-3-2","МЯ § 1.4":"model-2.html#consequence-1-4","МЯ § 1.4.1":"model-2.html#consequence-1-4-1","МЯ § 1.4.2":"model-2.html#consequence-1-4-2","МЯ § 1.4.3":"model-2.html#consequence-1-4-3","МЯ § 1.4.4":"model-2.html#consequence-1-4-4","МЯ § 2.1":"model-2.html#consequence-2-1","МЯ § 2.1.1":"model-2.html#consequence-2-1-1","МЯ § 2.1.2":"model-2.html#consequence-2-1-2","МЯ § 2.1.3":"model-2.html#consequence-2-1-3","МЯ § 2.1.4":"model-2.html#consequence-2-1-4","МЯ § 2.1.5":"model-2.html#consequence-2-1-5","МЯ § 2.1.6":"model-2.html#consequence-2-1-6","МЯ § 2.1.7":"model-2.html#consequence-2-1-7","МЯ § 2.2":"model-2.html#consequence-2-2","МЯ § 2.2.1":"model-2.html#consequence-2-2-1","МЯ § 2.2.2":"model-2.html#consequence-2-2-2","МЯ § 2.2.3":"model-2.html#consequence-2-2-3","МЯ § 2.2.4":"model-2.html#consequence-2-2-4","МЯ § 2.2.5":"model-2.html#consequence-2-2-5","МЯ § 2.2.6":"model-2.html#consequence-2-2-6","МЯ § 3.1":"model-2.html#consequence-3-1","МЯ § 3.2":"model-2.html#consequence-3-2","МЯ § 3.3":"model-2.html#consequence-3-3","МЯ § 3.4":"model-2.html#consequence-3-4","МЯ § 3.5":"model-2.html#consequence-3-5","МЯ § 3.6":"model-2.html#consequence-3-6","МЯ § 3.7":"model-2.html#consequence-3-7","МЯ § 3.8":"model-2.html#consequence-3-8","МЯ § 3.9":"model-2.html#consequence-3-9","МЯ § 4.1":"model-2.html#consequence-4-1","МЯ § 4.1.1":"model-2.html#consequence-4-1-1","МЯ § 4.1.2":"model-2.html#consequence-4-1-2","МЯ § 4.1.3":"model-2.html#consequence-4-1-3","МЯ § 4.2":"model-2.html#consequence-4-2","МЯ § 4.2.1":"model-2.html#consequence-4-2-1","МЯ § 4.2.2":"model-2.html#consequence-4-2-2","МЯ § 4.2.3":"model-2.html#consequence-4-2-3","МЯ § 5.1":"model-3.html#consequence-5-1","МЯ § 5.2":"model-3.html#consequence-5-2","МЯ § 5.3":"model-3.html#consequence-5-3","МЯ § 5.4":"model-3.html#consequence-5-4","МЯ § 5.5":"model-3.html#consequence-5-5","МЯ § 5.6":"model-3.html#consequence-5-6","МЯ § 5.7":"model-3.html#consequence-5-7","МЯ § 5.8":"model-3.html#consequence-5-8","МЯ § 5.9":"model-3.html#consequence-5-9","МЯ § 6.1":"model-3.html#consequence-6-1","МЯ § 6.2":"model-3.html#consequence-6-2","МЯ § 6.3":"model-3.html#consequence-6-3","МЯ § 6.4":"model-3.html#consequence-6-4","МЯ § 6.5":"model-3.html#consequence-6-5","МЯ § 6.6":"model-3.html#consequence-6-6","МЯ § 6.7":"model-3.html#consequence-6-7","МЯ § 6.8":"model-3.html#consequence-6-8","МЯ § 6.9":"model-3.html#consequence-6-9","МЯ § 6.10":"model-3.html#consequence-6-10","МЯ § 6.11":"model-3.html#consequence-6-11","МЯ § 6.12":"model-3.html#consequence-6-12","МЯ § 7.1":"model-3.html#consequence-7-1","МЯ § 7.2":"model-3.html#consequence-7-2","МЯ § 7.3":"model-3.html#consequence-7-3","МЯ § 7.4":"model-3.html#consequence-7-4","МЯ § 7.5":"model-3.html#consequence-7-5","МЯ § 7.6":"model-3.html#consequence-7-6","МЯ § 7.7":"model-3.html#consequence-7-7","МЯ § 7.8":"model-3.html#consequence-7-8","МЯ § 7.9":"model-3.html#consequence-7-9","МЯ § 7.10":"model-3.html#consequence-7-10","МФ § 1.1":"monophenomenalism-1.html#mf-reader-h3-1","МФ § 1.2":"monophenomenalism-1.html#mf-reader-h3-2","МФ § 1.3":"monophenomenalism-1.html#mf-reader-h3-3","МФ § 1.4":"monophenomenalism-1.html#mf-reader-h3-4","МФ § 2.1":"monophenomenalism-1.html#mf-reader-h3-5","МФ § 2.2":"monophenomenalism-1.html#mf-reader-h3-6","МФ § 2.3":"monophenomenalism-1.html#mf-reader-h3-7","МФ § 2.4":"monophenomenalism-1.html#mf-reader-h3-8","МФ § 2.5":"monophenomenalism-1.html#mf-reader-h3-9","МФ § 3.1":"monophenomenalism-2.html#mf-reader-h3-1","МФ § 3.2":"monophenomenalism-2.html#mf-reader-h3-2","МФ § 3.3":"monophenomenalism-2.html#mf-reader-h3-3","МФ § 3.4":"monophenomenalism-2.html#mf-reader-h3-4","МФ § 3.5":"monophenomenalism-2.html#mf-reader-h3-5","МФ § 4.1":"monophenomenalism-2.html#mf-reader-h3-6","МФ § 4.2":"monophenomenalism-2.html#mf-reader-h3-7","МФ § 4.3":"monophenomenalism-2.html#mf-reader-h3-8","МФ § 4.4":"monophenomenalism-2.html#mf-reader-h3-9","МФ § 4.5":"monophenomenalism-2.html#mf-reader-h3-10","МФ § 4.6":"monophenomenalism-2.html#mf-reader-h3-11","МФ § 4.7":"monophenomenalism-2.html#mf-reader-h3-12","МФ § 4.8":"monophenomenalism-2.html#mf-reader-h3-13","МФ § 5.1":"monophenomenalism-2.html#mf-reader-h3-14","МФ § 5.2":"monophenomenalism-2.html#mf-reader-h3-15","МФ § 5.3":"monophenomenalism-2.html#mf-reader-h3-16","МФ § 5.4":"monophenomenalism-2.html#mf-reader-h3-17","МФ § 6.1":"monophenomenalism-3.html#mf-reader-h3-1","МФ § 6.2":"monophenomenalism-3.html#mf-reader-h3-2","МФ § 6.3":"monophenomenalism-3.html#mf-reader-h3-3","МФ § 6.4":"monophenomenalism-3.html#mf-reader-h3-4","МФ § 6.5":"monophenomenalism-3.html#mf-reader-h3-5","МФ § 6.6":"monophenomenalism-3.html#mf-reader-h3-6","МФ § 6.7":"monophenomenalism-3.html#mf-reader-h3-7","МФ § 6.8":"monophenomenalism-3.html#mf-reader-h3-8","МФ § 7.1":"monophenomenalism-3.html#mf-reader-h3-9","МФ § 7.2":"monophenomenalism-3.html#mf-reader-h3-10","МФ § 7.3":"monophenomenalism-3.html#mf-reader-h3-11","МФ § 7.4":"monophenomenalism-3.html#mf-reader-h3-12","МФ § 7.5":"monophenomenalism-3.html#mf-reader-h3-13","МФ § 7.6":"monophenomenalism-3.html#mf-reader-h3-14","РК I.1":"working_map-1.html#i-1","РК I.2":"working_map-1.html#i-2","РК I.3":"working_map-1.html#i-3","РК I.4":"working_map-1.html#i-4","РК I.5":"working_map-1.html#i-5","РК I.6":"working_map-1.html#i-6","РК I.7":"working_map-1.html#i-7","РК I.8":"working_map-1.html#i-8","РК I.9":"working_map-1.html#i-9","РК I.10":"working_map-1.html#i-10","РК I.11":"working_map-1.html#i-11","РК I.12":"working_map-1.html#i-12","РК II.0":"working_map-2.html#ii-0","РК II.1":"working_map-2.html#ii-1","РК II.2":"working_map-2.html#ii-2","РК II.3":"working_map-2.html#ii-3","РК II.4":"working_map-2.html#ii-4","РК II.5":"working_map-2.html#ii-5","РК II.6":"working_map-2.html#ii-6","РК II.7":"working_map-2.html#ii-7","РК II.8":"working_map-2.html#ii-8","РК II.9":"working_map-2.html#ii-9","РК II.10":"working_map-2.html#ii-10","РК II.11":"working_map-2.html#ii-11","РК II.12":"working_map-2.html#ii-12","РК II.13":"working_map-2.html#ii-13","РК II.14":"working_map-2.html#ii-14","РК II.15":"working_map-2.html#ii-15","РК II.16":"working_map-2.html#ii-16","РК II.17":"working_map-2.html#ii-17","РК III.1":"working_map-3.html#iii-1","РК III.2":"working_map-3.html#iii-2","РК III.3":"working_map-3.html#iii-3","РК III.4":"working_map-3.html#iii-4","РК III.5":"working_map-3.html#iii-5","РК III.6":"working_map-3.html#iii-6","РК III.7":"working_map-3.html#iii-7","РК III.8":"working_map-3.html#iii-8","РК III.9":"working_map-3.html#iii-9","РК III.10":"working_map-3.html#iii-10","РК III.11":"working_map-3.html#iii-11","РК III.12":"working_map-3.html#iii-12","РК III.13":"working_map-3.html#iii-13","РК IV.1":"working_map-3.html#iv-1","РК IV.2":"working_map-3.html#iv-2","РК IV.3":"working_map-3.html#iv-3","РК IV.4":"working_map-3.html#iv-4","РК IV.5":"working_map-3.html#iv-5","РК IV.6":"working_map-3.html#iv-6","РК IV.7":"working_map-3.html#iv-7","Т1":"model-1.html#mf-reader-h2-3","Т2":"model-1.html#mf-reader-h2-3","Т3":"model-1.html#mf-reader-h2-3","Т4":"model-1.html#mf-reader-h2-3","Т5":"model-1.html#mf-reader-h2-3","МЯ · введение":"model-1.html#mf-reader-h2-2","МЯ · определения":"model-1.html#mf-reader-h2-4","МЯ термины":"model-1.html#mf-reader-h2-4","МЯ · модель одной строкой":"model-3.html#mf-reader-h2-1","МЯ запись в одну строку":"model-3.html#mf-reader-h2-1","МЯ пример с чайником":"model-3.html#mf-reader-h4-33","Чайник":"model-3.html#mf-reader-h4-33","МЯ · «Чайник»":"model-3.html#mf-reader-h4-33","Сомнение":"model-3.html#mf-reader-h4-39","МЯ проверка сомнения":"model-3.html#mf-reader-h4-39","Другие вселенные":"model-3.html#mf-reader-h4-40","МЯ другие вселенные":"model-3.html#mf-reader-h4-40","Сон":"model-3.html#mf-reader-h4-38","МЯ проверка сна":"model-3.html#mf-reader-h4-38","Фильм":"model-3.html#mf-reader-h4-37","РК · III.9":"working_map-3.html#iii-9","РК · «Рабочая карта», III.9":"working_map-3.html#iii-9"};
-const readerBase='https://prostostone.github.io/Monophenomenalism/';
-function sourcePair(source,label,lookup=label){
- let dest=lookup==='МЯ на английском'?(source.includes('model_en.txt#L426-L436')?'model_en-3.html#consequence-6-1':source.includes('model_en.txt#L547-L553')?'model_en-3.html#mf-reader-h4-39':null):readerDest[lookup];
- if(!dest)return source;
- let href=source.match(/\bhref="([^"]+)"/)?.[1];if(!href)return source;
- let kind=href.includes('github.com/')?'Зафиксированный текст на GitHub':'Исходная ссылка';
- let pinned='<a class="source-pin" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" title="'+esc(kind+': '+label)+'" aria-label="'+esc(kind+': '+label)+'">↗</a>';
- return '<span class="source-pair"><a class="source-reader" href="'+readerBase+dest+'" aria-label="Читать раздел: '+esc(label)+'">'+esc(label)+'</a>'+pinned+'</span>';
+const newTab=' target="_blank" rel="noopener noreferrer"';
+function sourcePair(index,override){
+ const [name,url,pin]=DATA.sources[index],label=esc(override||name);
+ const link='<a class="source-reader" href="'+esc(url)+'"'+newTab+'>'+label+'</a>';
+ const hint=tr('Зафиксированный текст на GitHub','Source passage on GitHub')+' · '+esc(name);
+ const original=pin?'<a class="source-pin" href="'+esc(pin)+'"'+newTab+' title="'+hint+'" aria-label="'+hint+'">↗</a>':'';
+ return '<span class="source-pair">'+link+original+'</span>';
 }
-function citations(t){
- return t.cit.replace(/<a\b[^>]*>([^<]+)<\/a>/g,(a,label)=>sourcePair(a,label));
+const baseURL=(id,title)=>sourcePair(DATA.ref[id],title);
+const citations=t=>t.cit.map(i=>sourcePair(i)).join(' ');
+const prose=s=>esc(s).replace(/\*(istina|pravda)\*/g,'<em>$1</em>');
+function renderCard(t,reading=false){
+ const block=(label,content,cls='')=>'<div class="card-part '+cls+'"><span class="brief-label">'+label+'</span><p>'+content+'</p></div>';
+ const conclusion='<strong>'+esc(t.status)+'.</strong> '+prose(t.conclusion);
+ return '<div class="entry-copy">'
+  +block(tr('Предмет','At issue'),prose(t.subject),'subject')
+  +block(tr('Возражение','Objection'),prose(t.objection))
+  +block(tr('Ответ','Reply'),prose(t.a))
+  +block(tr('Статус критики','Assessment of the objection'),prose(t.assessment),'assessment')
+  +block(tr('Вывод','Conclusion'),conclusion,'conclusion')
+  +'<a class="article-link" href="'+esc(t.article)+'" hreflang="'+document.documentElement.lang+'"'+newTab+' title="'+esc(t.articleTitle)+'">'
+  +'<span>'+tr('Полный разбор в Каталоге критики','Full article in the Catalog of Criticism')+'</span><b>'+key(t.id)+' ↗</b></a>'
+  +'<details class="card-sources"'+(reading?'':' id="fullText"')+'><summary>'+tr('Источники','Source texts')+'</summary><div class="cite">'+citations(t)+'</div></details></div>';
 }
 const searchNorm=v=>String(v||'').toLowerCase().replace(/ё/g,'е').replace(/<[^>]*>/g,' ').replace(/[^\p{L}\p{N}.]+/gu,' ').trim();
-const searchIndex=items.map(t=>({t,terms:searchNorm([key(t.id),t.q,t.a,t.body,DATA.groups[t.g-1],DATA.types[t.k],...t.targets.flatMap(p=>[p,DATA.paras[p]||'']),t.main,DATA.paras[t.main]||'',t.cit].join(' '))}));
+const searchIndex=items.map(t=>({t,terms:searchNorm([
+ key(t.id),t.q,t.subject,t.objection,t.a,t.assessment,t.status,t.conclusion,t.articleTitle,
+ DATA.groups[t.g-1],DATA.types[t.k],...t.targets.flatMap(p=>[p,DATA.paras[p]||'']),
+ t.main,DATA.paras[t.main]||'',...t.cit.map(i=>DATA.sources[i][0])
+].join(' '))}));
 function searchItems(query){
  let raw=query.trim(),cr=raw.match(/^cr[\s-]*(\d{1,3})$/i);
  if(cr)return items.filter(t=>t.id===Number(cr[1]));
@@ -1565,18 +1576,20 @@ function searchItems(query){
  return searchIndex.filter(x=>words.every(w=>x.terms.includes(w))).map(x=>x.t);
 }
 const stableHash=(id,reading=false)=>'#'+(reading?'read-':'')+key(id);
+const language=$('language'),alternate=language.getAttribute('href');
+function syncLanguage(){language.setAttribute('href',alternate+location.hash)}
+syncLanguage();
 function setStable(id,reading=false){
- let hash=id?stableHash(id,reading):'';
- if(location.hash===hash)return;
- history.replaceState(history.state,'',location.pathname+location.search+hash);
+ const hash=id?stableHash(id,reading):'';
+ if(location.hash!==hash)history.replaceState(history.state,'',location.pathname+location.search+hash);
+ syncLanguage();
 }
 function directLink(id,reading=false){
- return '<a class="direct-link" href="'+stableHash(id,reading)+'" title="Постоянный адрес '+key(id)+'">Ссылка на '+key(id)+'</a>';
+ return '<a class="direct-link" href="'+stableHash(id,reading)+'" title="'+tr('Постоянный адрес ','Permalink for ')+key(id)+'">'+tr('Ссылка на ','Link to ')+key(id)+'</a>';
 }
-
 const countText=(n,one,two,many)=>n+' '+(n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many);
-const objections=n=>countText(n,'возражение','возражения','возражений');
-const sections=n=>countText(n,'параграф','параграфа','параграфов');
+const objections=n=>english?n+(n===1?' objection':' objections'):countText(n,'возражение','возражения','возражений');
+const sections=n=>english?n+(n===1?' section':' sections'):countText(n,'параграф','параграфа','параграфов');
 const nameOf=o=>o.name;
 const eyebrow=$('eyebrow');
 let route='',hist=[],onReturn=null,baseCam=null;
@@ -1591,7 +1604,7 @@ function dotFor(o){
 }
 function nodeRow(o){
  let tag=o.kind==='shell'?esc(o.text):'<b>'+esc(o.name)+'</b>';
- if(o===HUB)tag+='<em>Пять тезисов</em>';
+ if(o===HUB)tag+=tr('<em>Пять тезисов</em>','<em>Five theses</em>');
  return row('n'+o.id,tag,dotFor(o),o===HUB?'':o.links.length)
 }
 function itemRows(cs){
@@ -1612,35 +1625,51 @@ function placeRow(b){
 function getContent(path){
  let kind=path[0],id=path.slice(1),html='',label='',accent=golds,activeNode=null,selectedItem=null,sectionKey=null;
  if(path==='guide'){
+  if(english){
+   label='Guide';
+   html=title('How to read the map',true)
+    +'<p>The phenomenon is at the center. Each gold ring around the star represents one of the five theses. Select the glowing point on a ring to read the thesis.</p>'
+    +head('Seven planets')+'<p>Each planet represents a chapter of the Model of the Phenomenon. Select a section number on a ring to see the objections connected to it on the inner orbit. Diamonds mark terms and additional materials.</p>'
+    +head('MPh station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
+    +head('204 objections')+'<p>Each asteroid, comet or spacecraft represents one objection. Its path shows what the objection addresses. Size and shape help distinguish the objects. They do not measure the strength of the argument.</p>'
+    +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Source texts lead to relevant passages. The arrow beside a source opens the archived version.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
+    +head('Sphere view')+'<p>Hover over a planet or objection, or press and hold on a touch screen. Colors show the areas involved.</p>'
+    +head('Controls')+'<p>Drag to rotate. Use the wheel or pinch to zoom. Pan with two fingers or hold Shift while dragging. Pause stops the motion.</p>'
+    +(touchMap?head('On a phone')+'<p>Drag the handle above a card up to expand it or down to collapse it. Swipe up on the arrow tab to hide the browser bars. Swipe down to restore them. A full-screen button appears when supported.</p>':'')
+    +note('Keys 1–4 change the view, arrows rotate, + and − zoom. Space pauses motion, Esc goes back and Home resets the view.')
+    +head('Key')+note('MPh stands for Monophenomenalism and MoP for the Model of the Phenomenon. Counts show the objections linked to each section. One objection can appear in several sections.')
+    +'<div class="flex">'+actionBtn('dir','Layers','layers')+'</div>';
+  }else{
   label='Путеводитель';
   html=title('Как читать карту',true)
   +'<p>В центре — «Явление». Каждое золотое кольцо рядом со звездой обозначает один из пяти тезисов. Выберите светящуюся точку на кольце, чтобы прочесть его.</p>'
   +head('Семь планет')+'<p>Планета открывает раздел «Модели явления». Выберите номер параграфа на кольце. На внутренней орбите появятся связанные с ним возражения. Ромбами отмечены термины и дополнительные материалы.</p>'
-  +head('Станция МФ')+'<p>На сиреневой орбите находится станция «Монофеноменализм». Нажмите на станцию или на свободное место в её поясе, чтобы открыть '+objections(MF.links.length)+'. Некоторые из них касаются и других разделов карты.</p>'
+  +head(tr('Станция МФ','MPh station'))+'<p>На сиреневой орбите находится станция «Монофеноменализм». Нажмите на станцию или на свободное место в её поясе, чтобы открыть '+objections(MF.links.length)+'. Некоторые из них касаются и других разделов карты.</p>'
   +head('204 возражения')+'<p>Выберите астероид, комету или корабль. Корабль стреляет по цели с орбиты, астероиды и кометы летят к ней. Если вопрос затрагивает несколько мест, все они указаны в разборе.</p>'
   +note('У каждого возражения один объект. Размер и форма помогают различать объекты. Они ничего не говорят о силе довода. Мелкая космическая пыль служит фоном.')
+  +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту, стрелка рядом с ним — к зафиксированной версии.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
   +head('Вид «Сфера»')+'<p>Наведите курсор на планету или возражение. На телефоне удерживайте палец на объекте. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
   +(touchMap?head('На телефоне')+'<p>Вращайте карту одним пальцем. Двумя пальцами можно менять масштаб и сдвигать карту. Чтобы развернуть карточку, потяните за полоску над ней вверх. Потяните вниз, чтобы свернуть.</p><p>Чтобы спрятать панели браузера, потяните вверх за прямоугольник со стрелками. Обратный жест возвращает панели. Если браузер поддерживает полноэкранный режим, его можно включить кнопкой в шапке.</p>':'')
   +note('Клавиши 1–4 меняют вид, стрелки поворачивают карту, + и − меняют масштаб. Пробел останавливает движение. Esc возвращает на шаг назад, Home возвращает к общему плану.')
   +head('Обозначения')+note('МФ — «Монофеноменализм», МЯ — «Модель явления», РК — «Рабочая карта». Числа рядом с пунктами показывают количество связанных возражений. Одно и то же возражение может быть связано с несколькими пунктами.')
   +'<div class="flex">'+actionBtn('dir','К слоям','layers')+'</div>';
+  }
  }else if(path==='dir'){
-  label='Слои карты';
-  html=title('От ядра к орбитам',true)+row('all','<b>Все возражения</b>',uiIcon('layers'),items.length)
-  +head('Ядро и термины')+nodeRow(HUB)+nodeRow(FAR[0])
-  +head('Модель явления · 97 параграфов')+LOCS.map(nodeRow).join('')
-  +head('Работы и материалы')+FAR.slice(1).map(nodeRow).join('')
-  +note('Числа показывают, сколько возражений связано с каждым разделом. Одно возражение может касаться нескольких разделов.');
+  label=tr('Слои карты','Map layers');
+  html=title(tr('От ядра к орбитам','From the core to the orbits'),true)+row('all',tr('<b>Все возражения</b>','<b>All objections</b>'),uiIcon('layers'),items.length)
+  +head(tr('Ядро и термины','Core and terms'))+nodeRow(HUB)+nodeRow(FAR[0])
+  +head(tr('Модель явления · 97 параграфов','Model of the Phenomenon · 97 sections'))+LOCS.map(nodeRow).join('')
+  +head(tr('Работы и материалы','Works and resources'))+FAR.slice(1).map(nodeRow).join('')
+  +note(tr('Числа показывают, сколько возражений связано с каждым разделом. Одно возражение может касаться нескольких разделов.','Counts show how many objections relate to each section. An objection can concern more than one section.'));
  }else if(path==='catalog'){
-  label='Каталог возражений';html=title('Каталог возражений',true).replace('class="large"','class="sr"');selectedItem=catalogSelected?byID[catalogSelected-1]:null;
+  label=tr('Каталог возражений','List of objections');html=title(tr('Каталог возражений','List of objections'),true).replace('class="large"','class="sr"');selectedItem=catalogSelected?byID[catalogSelected-1]:null;
  }else if(kind==='o'){
   selectedItem=byID[Number(id)-1];let b=selectedItem,t=b.it,o=b.node;
   label=key(t.id)+' · '+DATA.types[t.k];accent=o.hue;
-  html=objectionLabel+title(t.q)+directLink(t.id)+briefAnswer(t)
-   +head('Куда направлено')+placeRow(b)
-   +'<div class="flex pairs">'+actionBtn('replay',b.form==='ship'?'Выстрел':'Траектория','replay')+'<button class="action" data-go="o'+(t.id%items.length+1)+'">'+key(t.id%items.length+1)+uiIcon('next')+'</button></div>'
-   +'<details id="fullText"><summary>Подробный разбор</summary><div class="cite">'+citations(t)+'</div>'+t.body+'</details>';
-  if(t.other.length)html+=head('Связанные вопросы')+itemRows(t.other.map(src));
+  html=title(t.q)+directLink(t.id)+renderCard(t)
+   +head(tr('На карте','On the map'))+placeRow(b)
+   +'<div class="flex pairs">'+actionBtn('replay',b.form==='ship'?tr('Выстрел','Replay shot'):tr('Траектория','Replay path'),'replay')+'<button class="action" data-go="o'+(t.id%items.length+1)+'">'+key(t.id%items.length+1)+uiIcon('next')+'</button></div>';
+  if(t.other.length)html+=head(tr('Связанные вопросы','Related questions'))+itemRows(t.other.map(src));
  }else{
   let o=kind==='p'?DICT[id[0]]:DICT[id];if(!o)return null;
   accent=o.hue;activeNode=o;
@@ -1648,22 +1677,22 @@ function getContent(path){
     sectionKey=id;
     let group=byPara(id);
     label=o.name+' · § '+id;
-    html=title(DATA.paras[id])+note(baseURL(id,'Модель явления · § '+id))
+    html=title(DATA.paras[id])+note(baseURL(id,tr('Модель явления · § ','Model of the Phenomenon · § ')+id))
      +head(objections(group.length))+itemRows(group)
-     +'<div class="flex">'+actionBtn('n'+o.id,'Все параграфы','layers')+'</div>';
+     +'<div class="flex">'+actionBtn('n'+o.id,tr('Все параграфы','All sections'),'layers')+'</div>';
   }else if(o===HUB){
-    label='Ядро · 5 тезисов';
-    html=title(o.name,true)+note('Выберите тезис на кольце или в списке. Справа указано, сколько возражений его касается.')
+    label=tr('Ядро · 5 тезисов','Core · 5 theses');
+    html=title(o.name,true)+note(tr('Выберите тезис на кольце или в списке. Справа указано, сколько возражений его касается.','Select a thesis on its ring or in the list. The number on the right shows how many objections concern it.'))
       +NODES.map(nodeRow).join('');
   }else if(o.kind==='sector'){
-    label='Модель явления · 0'+o.id;
+    label=tr('Модель явления · 0','Model of the Phenomenon · 0')+o.id;
     html=title(o.name,true)+note(sections(o.sub.length)+' · '+objections(o.links.length))
-      +'<div class="flex">'+actionBtn('n'+o.id,'Параграфы','pie')+actionBtn('s'+o.id,'Возражения','layers')+'</div>'
+      +'<div class="flex">'+actionBtn('n'+o.id,tr('Параграфы','Sections'),'pie')+actionBtn('s'+o.id,tr('Возражения','Objections'),'layers')+'</div>'
       +(kind==='s'?itemRows(o.links):paraRows(o));
     html=html.replace('class="action" data-go="'+path+'"','class="action on" aria-pressed="true" data-go="'+path+'"');
   }else{
-    label=o===MF?'Орбитальная станция · МФ':o.kind==='shell'?'Ядро · '+nameOf(o):'Орбита · материалы';
-    html=title(o.text||o.name,!o.text)+(o.text?note(baseURL(o.id,'Модель явления · '+nameOf(o))):'')
+    label=o===MF?tr('Орбитальная станция · МФ','Orbital station · MPh'):o.kind==='shell'?tr('Ядро · ','Core · ')+nameOf(o):tr('Орбита · материалы','Orbit · resources');
+    html=title(o.text||o.name,!o.text)+(o.text?note(baseURL(o.id,tr('Модель явления · ','Model of the Phenomenon · ')+nameOf(o))):'')
       +head(objections(o.links.length))+itemRows(o.links);
   }
  }
@@ -1676,8 +1705,8 @@ function focusZoom(o){
 function setWide(v){
  panel.classList.toggle('wide',v);
  $('mobileGrip').setAttribute('aria-expanded',String(v));
- $('mobileGrip').setAttribute('aria-label',v?'Свернуть карточку':'Развернуть карточку');
- let to=v?'Свернуть':'Развернуть';
+ $('mobileGrip').setAttribute('aria-label',v?tr('Свернуть карточку','Collapse card'):tr('Развернуть карточку','Expand card'));
+ let to=v?tr('Свернуть','Collapse'):tr('Развернуть','Expand');
  $('enlarge').title=to;$('enlarge').setAttribute('aria-label',to);
  $('enlarge').innerHTML=uiIcon(v?'shrink':'maxread');
 }
@@ -1788,8 +1817,8 @@ function hoverInfo(o){
   return ['§ '+i+' · '+objections(byPara(i).length),DATA.paras[i]]
  }
  if(o.kind==='shell')return [nameOf(o),o.text];
- if(o===MF)return ['Станция МФ',o.name+' · '+objections(o.links.length)];
- if(o===HUB)return [o.name,'Пять тезисов'];
+ if(o===MF)return [tr('Станция МФ','MPh station'),o.name+' · '+objections(o.links.length)];
+ if(o===HUB)return [o.name,tr('Пять тезисов','Five theses')];
  return [o.name,(o.sub.length?sections(o.sub.length)+' · ':'')+objections(o.links.length)]
 }
 function clearHover(){
@@ -1814,12 +1843,24 @@ function hoverAt(x,y){
 const reader=$('reader'),pages=$('pages'),group=$('group');
 let built=false,catalogSelected=null,catalogScroll=0,catalogWide=null,catalogHistory=[],revealId=null;
 function buildReader(){
- group.innerHTML='<option value="0">Все разделы</option>'+DATA.groups.map((s,i)=>'<option value="'+(i+1)+'">'+esc(s)+'</option>').join('');
- pages.innerHTML='<article><div id="intro"><small>Монофеноменализм · Модель явления</small><h2>Карта возражений</h2><p>Выберите вопрос для полного разбора и выделения его объекта на карте.</p><details class="preface"><summary>Пять тезисов</summary>'+NODES.map(o=>'<p>'+'<a target="_blank" rel="noopener noreferrer" href="'+esc(DATA.ref[o.id])+'">'+esc(Th[o.i])+'</a>　'+esc(o.text)+'</p>').join('')+'</details></div><p id="readerEmpty" class="note" role="status" hidden>Ничего не найдено. Попробуйте другое слово, номер CR или выберите другой раздел.</p>'+
- DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'+items.filter(t=>t.g===i+1).map(t=>'<details id="entry'+t.id+'"><summary><small>'+key(t.id)+'</small><span>'+objectionLabel+esc(t.q)+'</span></summary><div class="readbody">'+directLink(t.id,true)+briefAnswer(t)+'<div class="cite">'+citations(t)+'</div>'+t.body+(t.other.length?'<h4>Связанные вопросы</h4>'+t.other.map(n=>'<button class="ref" data-go="o'+n+'">'+key(n)+'</button>').join('　'):'')+'</div></details>').join('')+'</section>').join('')+'</article>';
- built=true
+ group.innerHTML='<option value="0">'+tr('Все разделы','All sections')+'</option>'
+  +DATA.groups.map((s,i)=>'<option value="'+(i+1)+'">'+esc(s)+'</option>').join('');
+ const intro='<div id="intro"><small>'+tr('Монофеноменализм · Модель явления','Monophenomenalism · Model of the Phenomenon')+'</small>'
+  +'<h2>'+tr('Карта возражений','Map of Objections')+'</h2><p>'+esc(DATA.intro[0])+'</p>'
+  +'<details class="preface"><summary>'+tr('Пять тезисов модели','The five theses')+'</summary>'
+  +NODES.map(o=>'<p>'+baseURL(o.id,Th[o.i])+'　'+esc(o.text)+'</p>').join('')+'</details><p>'+esc(DATA.intro[1])+'</p></div>';
+ const empty='<p id="readerEmpty" class="note" role="status" hidden>'
+  +tr('Ничего не найдено. Попробуйте другое слово, номер CR или выберите другой раздел.','No matches. Try a different keyword, CR number or section.')+'</p>';
+ function entry(t){
+  const related=t.other.map(n=>'<button class="ref" data-go="o'+n+'" title="'+esc(src(n).q)+'">'+key(n)+'</button>').join('　');
+  return '<details id="entry'+t.id+'"><summary><small>'+key(t.id)+'</small><span>'+esc(t.q)+'</span></summary>'
+   +'<div class="readbody">'+directLink(t.id,true)+renderCard(t,true)
+   +(related?'<h4>'+tr('Связанные вопросы','Related questions')+'</h4>'+related:'')+'</div></details>';
+ }
+ pages.innerHTML='<article>'+intro+empty+DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'
+  +items.filter(t=>t.g===i+1).map(entry).join('')+'</section>').join('')+'</article>';
+ built=true;
 }
-
 function showGroup(reset=true){
  const query=$('readerSearch').value, found=new Set(searchItems(query).map(t=>t.id));let shown=0;
  for(let [i,s]of Array.from(pages.querySelectorAll('section')).entries()){
@@ -1831,7 +1872,7 @@ function showGroup(reset=true){
   s.hidden=!visible;
  }
  $('intro').hidden=group.value!=='0'||!!query.trim();
- $('readerSearchCount').textContent=objections(shown)+(revealId&&!found.has(revealId)||revealId&&+group.value&&src(revealId).g!==+group.value?' + связанное':'');
+ $('readerSearchCount').textContent=objections(shown)+(revealId&&!found.has(revealId)||revealId&&+group.value&&src(revealId).g!==+group.value?tr(' + связанное',' + related'):'');
  $('readerEmpty').hidden=shown>0||!!revealId;
  if(reset){pages.scrollTop=0;syncCatalogSelection();}
 }
@@ -1843,7 +1884,7 @@ function syncCatalogSelection(){
  if(open.length===1){selectCatalog(Number(open[0].id.slice(5)),{remember:false,scroll:0});return;}
  if(current||focused){
   pages.querySelectorAll('details.selected').forEach(d=>d.classList.remove('selected'));
-  catalogSelected=null;focused=null;cancelAttack();clearHover();setStable(null);$('announce').textContent='Каталог возражений';redo=true;
+  catalogSelected=null;focused=null;cancelAttack();clearHover();setStable(null);$('announce').textContent=tr('Каталог возражений','List of objections');redo=true;
  }
 }
 group.onchange=()=>{revealId=null;showGroup()};$('readerSearch').oninput=()=>{revealId=null;showGroup()};
@@ -1897,10 +1938,40 @@ function openReader(id=null){
  if(id)selectCatalog(id,{remember:false});
 }
 $('reading').onclick=()=>route==='catalog'?closeAll():openReader();
-function followHash(){let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else openRoute('o'+id);}
+function followHash(){syncLanguage();let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else openRoute('o'+id);}
 addEventListener('hashchange',()=>{if(canRun)followHash();});
 
 
+// Deep links work in any tab. Store transient view preferences only for a same-tab switch.
+const switchKey='mapobjections.languageSwitch';
+language.addEventListener('click',e=>{
+ if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+ const query=$('readerSearch').value.trim();
+ const state={href:language.href,at:Date.now(),route,mode,paused,wide:panel.classList.contains('wide'),
+  group:group.value,query:/^(?:CR[\s-]*|§\s*)?[\d.]+$/i.test(query)?query:''};
+ try{sessionStorage.setItem(switchKey,JSON.stringify(state))}catch{}
+});
+function restoreView(){
+ let saved;
+ try{
+  saved=JSON.parse(sessionStorage.getItem(switchKey));
+  sessionStorage.removeItem(switchKey);
+ }catch{}
+ if(!saved||saved.href!==location.href||Date.now()-saved.at>30000){followHash();return}
+ if(Number.isInteger(saved.mode)&&saved.mode!==mode)setMode(saved.mode);
+ if(typeof saved.paused==='boolean'){paused=saved.paused;showMotion()}
+ if(saved.route==='catalog'){
+  openReader();
+  if(saved.group&&group.querySelectorAll('option')[Number(saved.group)])group.value=saved.group;
+  $('readerSearch').value=saved.query||'';
+  showGroup(false);
+  const match=saved.href.match(/#read-CR-(\d{3})$/i);
+  if(match)selectCatalog(Number(match[1]),{remember:false});
+ }else if(location.hash)followHash();
+ else if(/^(?:guide|dir|n(?:core|T[1-5]|[1-7]|mf|term|ex|art|res|rk)|s[1-7])$/.test(saved.route)
+  ||(saved.route?.[0]==='p'&&Object.hasOwn(DATA.paras,saved.route.slice(1))))openRoute(saved.route);
+ if(route&&typeof saved.wide==='boolean')setWide(saved.wide);
+}
 // The map is fixed. The browser needs a real, separate surface for collapsing its toolbars.
 const root=document.documentElement;
 const screenButton=$('full'),swipeZone=$('swipeZone'),grip=$('mobileGrip');
@@ -1922,9 +1993,9 @@ function scrollHint(){
  const down=native||window.scrollY>24;
  swipeZone.classList.toggle('returnBars',down);
  swipeZone.classList.toggle('exitScreen',native);
- const hint=down?'Потяните вниз\nдля возврата панелей':'Потяните вверх\nдля полного экрана';
+ const hint=down?tr('Потяните вниз\nдля возврата панелей','Swipe down\nto restore bars'):tr('Потяните вверх\nдля полного экрана','Swipe up\nfor full screen');
  const label=swipeZone.querySelector('.swipeHint'),short=swipeZone.querySelector('.swipeShort');
- if(label.textContent!==hint){label.textContent=hint;short.textContent=down?'Панели':'Весь экран';swipeZone.title=hint.replace('\n',' ')}
+ if(label.textContent!==hint){label.textContent=hint;short.textContent=down?tr('Панели','Show bars'):tr('Весь экран','Full screen');swipeZone.title=hint.replace('\n',' ')}
 }
 function screenUI(){
  const native=nativeFull()===root,oldPortrait=touchPortrait;
@@ -1937,7 +2008,7 @@ function screenUI(){
  if(!CSS.supports('height:100dvh'))root.style.setProperty('--viewport',window.innerHeight+'px');
  if(oldPortrait!==touchPortrait&&active)setWide(!touchPortrait);
  screenButton.hidden=!native&&(!canExpand||(touchMap&&!inTab()));
- const t=native?'Выйти из полноэкранного режима':'Во весь экран';
+ const t=native?tr('Выйти из полноэкранного режима','Exit full screen'):tr('Во весь экран','Full screen');
  if(screenButton.title!==t||!screenButton.hasAttribute('aria-pressed')){
   screenButton.innerHTML=uiIcon(native?'shrink':'expand');screenButton.title=t;
   screenButton.setAttribute('aria-pressed',String(native));screenButton.setAttribute('aria-label',t)
@@ -2064,13 +2135,13 @@ function setMode(m){
  for(let [i,b] of Array.from(modals).entries())b.setAttribute('aria-pressed',String(i===m));
  targetIncl=pitch(m);vx=vy=0;
  if(!active&&!focused){wantedX=wantedY=0;targetZoom=homeZoom()}
- $('announce').textContent='Вид «'+modeNames[m]+'»';
+ $('announce').textContent=english?modeNames[m]+' view':'Вид «'+modeNames[m]+'»';
  redo=true;
 }
 function showMotion(){
- let title=paused?'Продолжить движение':'Остановить движение';
+ let title=paused?tr('Продолжить движение','Resume motion'):tr('Остановить движение','Pause motion');
  $('motion').innerHTML=uiIcon(paused?'play':'pause');
- $('motion').setAttribute('aria-label',title);$('motion').title=title+' · Пробел';
+ $('motion').setAttribute('aria-label',title);$('motion').title=title+tr(' · Пробел',' · Space');
  $('motion').setAttribute('aria-pressed',String(paused));
 }
 function pause(){
@@ -2217,7 +2288,7 @@ function resize(){
 function updateButtons(){
  let per=round(targetZoom*100);
  if(lastSent===per)return;
- lastSent=per;$('level').textContent=per+'%';$('level').title='Вернуть масштаб '+round(homeZoom()*100)+'%';
+ lastSent=per;$('level').textContent=per+'%';$('level').title=tr('Вернуть масштаб ','Reset zoom to ')+round(homeZoom()*100)+'%';
  $('less').disabled=targetZoom<=zoomMin()+.001&&!active;
  $('more').disabled=targetZoom>=zoomMax()-.001
 }
@@ -2253,8 +2324,8 @@ function loop(ms){
 function loadTexture(v){
  return new Promise((ok,no)=>{
   let img=new Image();
-  img.onload=()=>ok(img);img.onerror=()=>no(new Error('Ошибка текстуры'));
-  img.src=v;
+  img.onload=()=>ok(img);img.onerror=()=>no(new Error(tr('Ошибка текстуры','Texture failed to load')));
+  img.src=(english?'../':'')+v;
  })
 }
 async function start(){
@@ -2262,7 +2333,7 @@ async function start(){
   screenUI();resize();showMotion();
   let names=['sky','sun','worlds','rocks','portrait'];
   let images=await Promise.all(names.map(k=>loadTexture(assets[k])));
-  if(document.fonts?.load)await Promise.all([document.fonts.load('700 16px Orbit','Явление'),document.fonts.load('400 14px Orbit','Карта')]);
+  if(document.fonts?.load)await Promise.all([document.fonts.load('700 16px Orbit',tr('Явление','Phenomenon')),document.fonts.load('400 14px Orbit',tr('Карта','Map'))]);
   names.forEach((s,i)=>tex[s]=images[i]);
   let surf=size(768,2688).getContext('2d');surf.drawImage(tex.worlds,0,0);
   surface=surf.getImageData(0,0,768,2688).data;
@@ -2280,11 +2351,11 @@ async function start(){
     tex.solar=size(size1,size1);let sc=tex.solar.getContext('2d');
     sc.imageSmoothingQuality='high';sc.drawImage(starImg,0,0,size1,size1);starImg=tex.solar;
   }
-  listen();draw();canRun=true;$('load').hidden=true;scrollHint();followHash();
+  listen();draw();canRun=true;$('load').hidden=true;scrollHint();restoreView();
   setTimeout(disappear,12500);
   requestAnimationFrame(loop);
  }catch(e){
-  $('load').textContent='Не удалось загрузить карту. Проверьте подключение и обновите страницу.';
+  $('load').textContent=tr('Не удалось загрузить карту. Проверьте подключение и обновите страницу.','The map could not load. Check the connection and reload the page.');
   console.error(e);
  }
 }

@@ -436,3 +436,54 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 #copy .source-pair .source-reader:hover{border-color:var(--gold)}
 #copy .source-pair .source-pin{font-size:.92em;line-height:1;text-decoration:none;padding:2px 3px;flex-shrink:0}
 #readerEmpty{margin:18px 4px;color:var(--muted,var(--fade));line-height:1.55}
+
+/* A standard language link stays accessible while the side panel is open. */
+#language{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--paper);font:700 13px/1 Orbit,Arial,sans-serif;letter-spacing:.04em;text-decoration:none;touch-action:manipulation}
+#language:hover,#language:focus-visible{color:var(--light);border-color:#ffda9088}
+#stage header .brand{min-width:0}
+#stage header .actions{flex-shrink:0}
+#stage header h1{white-space:nowrap}
+.touchSide #stage.inspect .actions{display:flex}
+.touchSide #stage.inspect .actions button{display:none}
+@media(max-width:440px){
+ #stage header .actions{gap:4px}
+ #stage header .brand h1{font-size:clamp(10px,3.32vw,14px);letter-spacing:.05em}
+ #stage header .brand p{font-size:clamp(6.6px,1.9vw,8px);letter-spacing:.15em}
+ #stage header #language{font-size:12px}
+}
+@media(max-width:414px){
+ #stage header .actions>*{width:clamp(32px,9.25vw,38px);height:clamp(32px,9.25vw,38px)}
+}
+@media(max-width:369px){
+ #stage header .actions{gap:3px}
+ #stage header .brand h1{font-size:clamp(9px,3.1vw,11.4px)}
+ #stage header .brand p{font-size:6.4px;letter-spacing:.125em}
+}
+@media(max-width:335px){
+ #stage header{left:max(7px,var(--safe-left,0px));right:max(7px,var(--safe-right,0px))}
+ #stage header .brand h1{font-size:9.3px;letter-spacing:.03em}
+}
+
+/* The map and list share one objection, one assessment and one conclusion. */
+#copy .entry-copy{margin:8px 0 15px}
+#copy .card-part{margin:0 0 18px}
+#copy .card-part p,#panel.wide #copy .card-part p{margin:0;line-height:1.62}
+#copy .entry-copy .brief-label{display:block;font:700 11px/1.45 Orbit,Arial,sans-serif;letter-spacing:.115em;color:#adc9df;margin:0 0 5px}
+#copy .subject p{color:#c3d6e8}
+#copy .assessment{border-top:1px solid var(--rule);padding-top:16px}
+#copy .conclusion{border-left:2px solid #ffd080b5;padding-left:14px}
+#copy .conclusion .brief-label,#copy .conclusion strong{color:#ffdc9b}
+#copy .article-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:2px 0 12px;padding:12px 14px;border:1px solid #f4cd8259;border-radius:12px;background:#ffe4aa0d;color:#ffe1a3;font-size:14px;line-height:1.45;text-decoration:none}
+#copy .article-link b{font:12px/1.3 var(--mono);white-space:nowrap;flex-shrink:0}
+#copy .article-link :last-child,#copy .card-sources>summary{margin:0}
+#copy .article-link:hover,#copy .article-link:focus-visible{background:#ffde9e1a;border-color:#ffdc98a6}
+#copy .card-sources{margin:0 0 12px;border:0;border-bottom:1px solid var(--rule)}
+#copy .card-sources>summary{font-size:14px;font-weight:400;color:#bed3e9;padding:9px 0 12px}
+#copy .card-sources:not([open])>summary:after{content:'+'}
+#copy .card-sources .cite{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 15px;line-height:1.4}
+#copy .card-sources .source-pair{margin:0;align-items:center}
+#copy .card-sources .source-pin{font-size:14px;padding:5px}
+#copy .preface{margin:14px 0}
+#copy .preface .source-pair{margin:0 0 4px}
+#reader .entry-copy .article-link{margin-bottom:10px}
+@media(max-width:370px){#copy .article-link{font-size:13px;gap:8px;padding:10px 11px}}
