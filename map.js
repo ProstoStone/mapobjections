@@ -1917,7 +1917,7 @@ let touchMap=false,touchPortrait=false,touchTop=0,touchLeft=0,touchBottom=0,shee
 const homeZoom=()=>touchMap&&phoneSize.matches?1.5:1;
 function scrollHint(){
  const native=nativeFull()===root;
- swipeZone.hidden=!(touchMap&&(native||inTab()));
+ swipeZone.hidden=!canRun||!(touchMap&&(native||inTab()));
  if(swipeZone.hidden)return;
  const down=native||window.scrollY>24;
  swipeZone.classList.toggle('returnBars',down);
@@ -2280,7 +2280,7 @@ async function start(){
     tex.solar=size(size1,size1);let sc=tex.solar.getContext('2d');
     sc.imageSmoothingQuality='high';sc.drawImage(starImg,0,0,size1,size1);starImg=tex.solar;
   }
-  listen();draw();canRun=true;$('load').hidden=true;followHash();
+  listen();draw();canRun=true;$('load').hidden=true;scrollHint();followHash();
   setTimeout(disappear,12500);
   requestAnimationFrame(loop);
  }catch(e){
