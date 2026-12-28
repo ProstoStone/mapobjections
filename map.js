@@ -1630,28 +1630,28 @@ function getContent(path){
    html=title('How to read the map',true)
     +'<p>The phenomenon is at the center. Each gold ring around the star represents one of the five theses. Select the glowing point on a ring to read the thesis.</p>'
     +head('Seven planets')+'<p>Each planet represents a chapter of the Model of the Phenomenon. Select a section number on a ring to see the objections connected to it on the inner orbit. Diamonds mark terms and additional materials.</p>'
-    +head('MPh station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
+    +head('Monophenomenalism station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
     +head('204 objections')+'<p>Each asteroid, comet or spacecraft represents one objection. Its path shows what the objection addresses. Size and shape help distinguish the objects. They do not measure the strength of the argument.</p>'
     +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Source texts lead to relevant passages. The arrow beside a source opens the archived version.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
     +head('Sphere view')+'<p>Hover over a planet or objection, or press and hold on a touch screen. Colors show the areas involved.</p>'
     +head('Controls')+'<p>Drag to rotate. Use the wheel or pinch to zoom. Pan with two fingers or hold Shift while dragging. Pause stops the motion.</p>'
     +(touchMap?head('On a phone')+'<p>Drag the handle above a card up to expand it or down to collapse it. Swipe up on the arrow tab to hide the browser bars. Swipe down to restore them. A full-screen button appears when supported.</p>':'')
     +note('Keys 1–4 change the view, arrows rotate, + and − zoom. Space pauses motion, Esc goes back and Home resets the view.')
-    +head('Key')+note('MPh stands for Monophenomenalism and MoP for the Model of the Phenomenon. Counts show the objections linked to each section. One objection can appear in several sections.')
+    +head('Key')+note('The compact station label MPh stands for Monophenomenalism. Counts show the objections linked to each section. One objection can appear in several sections.')
     +'<div class="flex">'+actionBtn('dir','Layers','layers')+'</div>';
   }else{
   label='Путеводитель';
   html=title('Как читать карту',true)
   +'<p>В центре — «Явление». Каждое золотое кольцо рядом со звездой обозначает один из пяти тезисов. Выберите светящуюся точку на кольце, чтобы прочесть его.</p>'
   +head('Семь планет')+'<p>Планета открывает раздел «Модели явления». Выберите номер параграфа на кольце. На внутренней орбите появятся связанные с ним возражения. Ромбами отмечены термины и дополнительные материалы.</p>'
-  +head(tr('Станция МФ','MPh station'))+'<p>На сиреневой орбите находится станция «Монофеноменализм». Нажмите на станцию или на свободное место в её поясе, чтобы открыть '+objections(MF.links.length)+'. Некоторые из них касаются и других разделов карты.</p>'
+  +head(tr('Станция «Монофеноменализм»','Monophenomenalism station'))+'<p>На сиреневой орбите находится станция «Монофеноменализм». Нажмите на станцию или на свободное место в её поясе, чтобы открыть '+objections(MF.links.length)+'. Некоторые из них касаются и других разделов карты.</p>'
   +head('204 возражения')+'<p>Выберите астероид, комету или корабль. Корабль стреляет по цели с орбиты, астероиды и кометы летят к ней. Если вопрос затрагивает несколько мест, все они указаны в разборе.</p>'
   +note('У каждого возражения один объект. Размер и форма помогают различать объекты. Они ничего не говорят о силе довода. Мелкая космическая пыль служит фоном.')
   +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту, стрелка рядом с ним — к зафиксированной версии.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
   +head('Вид «Сфера»')+'<p>Наведите курсор на планету или возражение. На телефоне удерживайте палец на объекте. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
   +(touchMap?head('На телефоне')+'<p>Вращайте карту одним пальцем. Двумя пальцами можно менять масштаб и сдвигать карту. Чтобы развернуть карточку, потяните за полоску над ней вверх. Потяните вниз, чтобы свернуть.</p><p>Чтобы спрятать панели браузера, потяните вверх за прямоугольник со стрелками. Обратный жест возвращает панели. Если браузер поддерживает полноэкранный режим, его можно включить кнопкой в шапке.</p>':'')
   +note('Клавиши 1–4 меняют вид, стрелки поворачивают карту, + и − меняют масштаб. Пробел останавливает движение. Esc возвращает на шаг назад, Home возвращает к общему плану.')
-  +head('Обозначения')+note('МФ — «Монофеноменализм», МЯ — «Модель явления», РК — «Рабочая карта». Числа рядом с пунктами показывают количество связанных возражений. Одно и то же возражение может быть связано с несколькими пунктами.')
+  +head('Обозначения')+note('Короткая подпись станции «МФ» означает «Монофеноменализм». Числа рядом с пунктами показывают количество связанных возражений. Одно и то же возражение может быть связано с несколькими пунктами.')
   +'<div class="flex">'+actionBtn('dir','К слоям','layers')+'</div>';
   }
  }else if(path==='dir'){
@@ -1691,7 +1691,7 @@ function getContent(path){
       +(kind==='s'?itemRows(o.links):paraRows(o));
     html=html.replace('class="action" data-go="'+path+'"','class="action on" aria-pressed="true" data-go="'+path+'"');
   }else{
-    label=o===MF?tr('Орбитальная станция · МФ','Orbital station · MPh'):o.kind==='shell'?tr('Ядро · ','Core · ')+nameOf(o):tr('Орбита · материалы','Orbit · resources');
+    label=o===MF?tr('Орбитальная станция · Монофеноменализм','Orbital station · Monophenomenalism'):o.kind==='shell'?tr('Ядро · ','Core · ')+nameOf(o):tr('Орбита · материалы','Orbit · resources');
     html=title(o.text||o.name,!o.text)+(o.text?note(baseURL(o.id,tr('Модель явления · ','Model of the Phenomenon · ')+nameOf(o))):'')
       +head(objections(o.links.length))+itemRows(o.links);
   }
@@ -1817,7 +1817,7 @@ function hoverInfo(o){
   return ['§ '+i+' · '+objections(byPara(i).length),DATA.paras[i]]
  }
  if(o.kind==='shell')return [nameOf(o),o.text];
- if(o===MF)return [tr('Станция МФ','MPh station'),o.name+' · '+objections(o.links.length)];
+ if(o===MF)return [tr('Станция «Монофеноменализм»','Monophenomenalism station'),o.name+' · '+objections(o.links.length)];
  if(o===HUB)return [o.name,tr('Пять тезисов','Five theses')];
  return [o.name,(o.sub.length?sections(o.sub.length)+' · ':'')+objections(o.links.length)]
 }
