@@ -1592,7 +1592,8 @@ const objections=n=>english?n+(n===1?' objection':' objections'):countText(n,'в
 const sections=n=>english?n+(n===1?' section':' sections'):countText(n,'параграф','параграфа','параграфов');
 const nameOf=o=>o.name;
 const eyebrow=$('eyebrow');
-let route='',hist=[],onReturn=null,baseCam=null;
+let route='',hist=[],onReturn=null,baseCam=null,portalEntryRestored=false;
+function reportPortalStep(){if(portalEntryRestored)window.dispatchEvent(new Event('mf-mapobjections-step'));}
 function disappear(){quiet.classList.add('quiet')}
 function row(to,label,badge='',counter='',cls=''){
  return '<button class="row '+cls+'" data-go="'+to+'">'+badge+'<span class="cap">'+label+'</span>'+(counter!==''?'<span class="cnt">'+counter+'</span>':'')+uiIcon('next',true)+'</button>';
@@ -1715,6 +1716,7 @@ function openRoute(next,restore=null,replace=false){
  if(next==='replay'){if(focused){runAttack(focused);redo=true}return}
  if(!restore&&route===next)return;
  let state=getContent(next);if(!state)return;
+ reportPortalStep();
  if(route==='catalog')parkCatalog();
  let fromPanel=!!route,prior=active,old=active||focused?.node;
  if(!route){
@@ -1775,6 +1777,7 @@ function runAttack(b,local=null){
 function closeAll(rewind=true){
  cancelAttack();
  if(!route)return;
+ reportPortalStep();
  let returnFocus=panel.contains(document.activeElement);
  if(route==='catalog')parkCatalog();panel.classList.remove('catalog');
  if(baseCam&&rewind){targetZoom=baseCam.z;wantedX=baseCam.x;wantedY=baseCam.y}
@@ -1913,6 +1916,7 @@ function selectCatalog(id,{remember=true,scroll=null}={}){
  if(route!=='catalog')openRoute('catalog');
  if(remember&&catalogSelected&&catalogSelected!==id){catalogHistory.push({id:catalogSelected,scroll:pages.scrollTop});if(catalogHistory.length>60)catalogHistory.shift();}
  let target=$('entry'+id);if(!target)return;
+ if(catalogSelected!==id)reportPortalStep();
  if(target.hidden||target.closest('section').hidden){revealId=id;showGroup(false);}
  catalogSelected=id;target.open=true;
  for(let d of pages.querySelectorAll('details[id^="entry"].selected'))d.classList.toggle('selected',d===target);
@@ -2351,7 +2355,7 @@ async function start(){
     tex.solar=size(size1,size1);let sc=tex.solar.getContext('2d');
     sc.imageSmoothingQuality='high';sc.drawImage(starImg,0,0,size1,size1);starImg=tex.solar;
   }
-  listen();draw();canRun=true;$('load').hidden=true;scrollHint();restoreView();
+  listen();draw();canRun=true;$('load').hidden=true;scrollHint();restoreView();portalEntryRestored=true;
   setTimeout(disappear,12500);
   requestAnimationFrame(loop);
  }catch(e){
