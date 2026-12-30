@@ -2257,7 +2257,14 @@ function listen(){
  window.addEventListener('blur',()=>{pointerCache.clear();gesture=false;dial=zoomNode=prevSpan=tipC=null;vx=vy=0;clearHover()});
  document.addEventListener('visibilitychange',()=>{lastFrame=0;redo=true});
  window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||!canRun||e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+  if(e.ctrlKey||e.altKey||e.metaKey||!canRun)return;
+  if(e.target.closest?.('input,textarea,select,[contenteditable=true]')){
+   // Leave native Escape clearing intact; an empty list search can return to the map.
+   if(e.key==='Escape'&&route==='catalog'&&e.target.id==='readerSearch'&&!e.target.value&&!nativeFull()){
+    e.preventDefault();previous();
+   }
+   return;
+  }
   if(e.key==='Escape'){if(nativeFull())return;if(route)previous();else origin();return}
   if(e.target.closest?.('button,a,summary')&&['Enter',' '].includes(e.key))return;
   if(e.target.closest?.('#copy')&&[' ','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
