@@ -1975,6 +1975,7 @@ function mountCatalog(){
  if(catalogSelected)requestAnimationFrame(()=>{if(route==='catalog')focusCatalogObject(catalogSelected);});
 }
 function parkCatalog(){
+ stopAlignment();
  catalogScroll=pages.scrollTop;catalogWide=panel.classList.contains('wide');
  reader.hidden=true;document.body.appendChild(reader);
 }
@@ -1989,7 +1990,34 @@ function focusCatalogObject(id){
  wantedX=panX+tx-point.x;wantedY=panY+ty-point.y;clampPan();
  clearHover();redo=true;
 }
+// A deep link can open a long entry while the list is still laying out.
+// Keep its heading below the search bar until the initial reflow ends.
+let stopAlignment=()=>{};
+function alignEntry(target){
+ const controller=new AbortController();
+ const {signal}=controller;
+ const align=()=>{
+  if(signal.aborted||route!=='catalog'||!target.open||target.hidden)return;
+  const dy=target.getBoundingClientRect().top-pages.getBoundingClientRect().top-8;
+  if(abs(dy)>1)pages.scrollTop+=dy;
+ };
+ const stop=()=>{
+  controller.abort();
+  pages.style.removeProperty('overflow-anchor');
+  stopAlignment=()=>{};
+ };
+ stopAlignment=stop;
+ for(const type of ['wheel','touchstart','pointerdown','keydown','input']){
+  panel.addEventListener(type,stop,{passive:true,capture:true,signal});
+ }
+ pages.style.setProperty('overflow-anchor','none');
+ target.querySelector('summary').focus({preventScroll:true});
+ align();
+ requestAnimationFrame(()=>{align();requestAnimationFrame(align)});
+ setTimeout(()=>{if(!signal.aborted){align();stop()}},350);
+}
 function selectCatalog(id,{remember=true,scroll=null}={}){
+ stopAlignment();
  let t=src(id);if(!t)return;
  if(route!=='catalog')openRoute('catalog');
  if(remember&&catalogSelected&&catalogSelected!==id){catalogHistory.push({id:catalogSelected,scroll:pages.scrollTop});if(catalogHistory.length>60)catalogHistory.shift();}
@@ -2003,7 +2031,7 @@ function selectCatalog(id,{remember=true,scroll=null}={}){
  $('back').hidden=!hist.length&&!catalogHistory.length;
  $('announce').textContent=key(id)+' · '+t.q;
  if(scroll!=null)pages.scrollTop=scroll;
- else{target.querySelector('summary').focus({preventScroll:true});pages.scrollTop+=target.getBoundingClientRect().top-pages.getBoundingClientRect().top-8;}
+ else alignEntry(target);
 }
 pages.onclick=e=>{
  let b=e.target.closest('button[data-go]');
