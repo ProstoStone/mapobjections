@@ -369,33 +369,36 @@ function hologram(){
   dot(q.x,q.y,2,cold,a);c.beginPath();c.ellipse(q.x,q.y,21*q.k,10*q.k,0,0,TAU);stroke(cold,.9,a*.52);
  }
 }
+// Sphere overlays many paths in projection. Only dim the guides, never the markers or labels.
+const sphereGuideAlpha=.14;
+const guideOpacity=()=>mix(1,sphereGuideAlpha,sphere);
 function globe(){
  if(sphere<.005)return;
- const q=atNode(HUB);
+ const q=atNode(HUB),wire=sphere*sphereGuideAlpha;
  for(let i=4;i>=0;i--){
   let rr=RX[i],radius=rr*scale;
   let fill=c.createRadialGradient(q.x,q.y,0,q.x,q.y,radius);
   fill.addColorStop(0,'#ffd56d00');fill.addColorStop(.83,'#ffb23608');fill.addColorStop(.97,'#ffbf3b22');fill.addColorStop(1,'#ffde72a1');
-  dot(q.x,q.y,radius,fill,sphere*.61);
-  ring(q.x,q.y,radius,golds,.9,sphere*.48);
+  dot(q.x,q.y,radius,fill,wire*.61);
+  ring(q.x,q.y,radius,golds,.9,wire*.48);
  }
- for(let i=-4;i<=4;i++)orb(223*cos(i*.289),golds,.7,.41*sphere,0,TAU,null,223*sin(i*.289));
+ for(let i=-4;i<=4;i++)orb(223*cos(i*.289),golds,.7,.31*wire,0,TAU,null,223*sin(i*.289));
  for(let l=0;l<14;l++){
-  let t=l*PI/14+anim*.018;c.beginPath();
+  let t=l*PI/14;c.beginPath();
   for(let j=0;j<=96;j++){
    let p=coord(223,t+TAU*j/96,0,PI/2,t);
    c.lineTo(p.x,p.y);
   }
-  stroke('#ffcf7e',.7,sphere*.23);
+  stroke('#ffcf7e',.7,wire*.18);
  }
  // Outer guide cage
  for(let l=0;l<6;l++){
   let t=l*PI/6;c.beginPath();
   for(let j=0;j<=92;j++){let p=coord(466,t+TAU*j/92,0,PI/2,t);c.lineTo(p.x,p.y)}
-  stroke('#80b0d7',.63,sphere*.19);
+  stroke('#80b0d7',.63,wire*.19);
  }
- for(let i=-3;i<=3;i++)orb(466*cos(i*.346),'#8fbad8',.8,.22*sphere,0,TAU,null,466*sin(i*.346));
- ring(q.x,q.y,466*scale,'#95c4e7',.85,sphere*.38);
+ for(let i=-3;i<=3;i++)orb(466*cos(i*.346),'#8fbad8',.8,.22*wire,0,TAU,null,466*sin(i*.346));
+ ring(q.x,q.y,466*scale,'#95c4e7',.85,wire*.52);
 }
 const wedge=PI/7;
 function drawZones(){
@@ -409,8 +412,8 @@ function drawZones(){
   if(sphere>.01)slice(o,sphere*h);
  
   if(sphere>.005){
-    orb(o.r,o.hue,.84,(.25+.41*h)*sphere,0,TAU,o.id);
-    orb(o.r,o.hue,1.56,sphere*.8,o.a-.27,o.a+.27,o.id);
+    orb(o.r,o.hue,.8,(.054+.095*h)*sphere,0,TAU,o.id);
+    orb(o.r,o.hue,1.05,(.095+.21*h)*sphere,o.a-.27,o.a+.27,o.id);
   }
   if(alpha<.005)continue;
   patch(null,319,489,a+.006,b-.006,hue,alpha*(sector+flat*.107+holo*.054),hue);
@@ -444,14 +447,14 @@ function drawZones(){
   if(o===MF){drawStationZone();continue}
   let z=o.i,ink=z===0?'#ead9af':arcs;
   if(z==1||z==4)c.setLineDash([4,7]);
-  orb(o.r,ink,z<2?.83:.8,.19+(z<3?.16:0)+holo*.24+flat*.07,0,TAU,o.id);
+  orb(o.r,ink,z<2?.83:.8,(.19+(z<3?.16:0)+holo*.24+flat*.07)*guideOpacity(),0,TAU,o.id);
   c.setLineDash([]);
   let l=anim*.008*(z%2?-1:1)+z*1.72;
   for(let j=0;j<3;j++){
    let t=l+j*2.08;
-   orb(o.r,ink,1.02,.37,t,t+.087+(z%3)*.06,o.id);
+   orb(o.r,ink,1.02,.37*guideOpacity(),t,t+.087+(z%3)*.06,o.id);
    let p=plane(o.id,t,o.r);
-   dot(p.x,p.y,1.37,ink,.88);
+   dot(p.x,p.y,1.37,ink,.88*(1-.58*sphere));
   }
  }
  let nn=180;
@@ -508,23 +511,23 @@ function slice(o,power){
  function paintFace(op){c.closePath();c.globalAlpha=op*power;c.fillStyle=ink;c.fill();c.globalAlpha=1}
  for(let k of [a,b]){
   c.beginPath();edge(hi,k);edge(lo,k,PI/2,-PI/2);paintFace(.125);
-  c.beginPath();edge(hi,k);stroke(ink,1.3,power*.85)
+  c.beginPath();edge(hi,k);stroke(ink,1.05,power*.36)
  }
  for(let r of [lo,hi]){
   c.globalAlpha=power*(r===hi?.21:.07);
   c.fillStyle=ink;c.fill(sphericalPatch(r,a,b),'nonzero');c.globalAlpha=1;
   for(let j=-4;j<=4;j++){
    let l=j*.307;
-   orb(r*cos(l),ink,.76,power*(r===hi?.45:.19),a,b,null,r*sin(l))
+   orb(r*cos(l),ink,.76,power*(r===hi?.125:.05),a,b,null,r*sin(l))
   }
  }
  for(let i=1;i<5;i++){
-  c.beginPath();edge(hi,mix(a,b,i/5));stroke(ink,.8,.29*power)
+  c.beginPath();edge(hi,mix(a,b,i/5));stroke(ink,.8,.085*power)
  }
  for(let l of [-PI/2,PI/2,0]){
   for(let k of [a,b]){
    let p=point(lo,k,l),q=point(hi,k,l);
-   seg(p.x,p.y,q.x,q.y,ink,1,.65*power)
+   seg(p.x,p.y,q.x,q.y,ink,1,.25*power)
   }
  }
  let p=atNode(o);glow(ink,p.x,p.y,128*p.k,.38*power);
@@ -557,7 +560,7 @@ function goldRings(){
  for(let i=0;i<6;i++)patch(null,lo+2*i,hi-2*i,0,TAU,col,.007*(1-sphere));
  for(let o of NODES){
   let high=hover===o||active===o||hover?.node===o;
-  orb(o.r,high?pale:col,high?1.38:.82,high?.87:.65,0,TAU,o.id);
+  orb(o.r,high?pale:col,high?1.38:.82,high?mix(.87,.26,sphere):.65*guideOpacity(),0,TAU,o.id);
  }
 }
 
@@ -700,7 +703,7 @@ function drawStationZone(){
  if(abs(goal-mfHeat)<.004)mfHeat=goal;else fading=true;
  stationPaths();
  const hue=MF.hue,f=mfHeat;
- const visibility=.23+.77*min(1,f*1.6);
+ const visibility=mix(.23,.08,sphere)+.77*min(1,f*1.6);
  c.save();
  c.fillStyle='#9877ff';c.strokeStyle='#ac91ff';
  c.globalAlpha=visibility*(1-sphere)*(.108+.063*flat+.032*holo+.167*f);
@@ -1671,7 +1674,7 @@ function getContent(path){
     +head('Monophenomenalism station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
     +head('204 objections')+'<p>Each asteroid, comet or spacecraft represents one objection. Its path shows what the objection addresses. Size and shape help distinguish the objects. They do not measure the strength of the argument.</p>'
     +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Under Sources, select a title to read the text or Archive to open the version used in the article.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
-    +head('Sphere view')+'<p>Hover over a planet or objection, or press and hold on a touch screen. Colors show the areas involved.</p>'
+    +head('Sphere view')+'<p>The sphere turns slowly. Hover over an object or touch and hold it to stop the rotation. Color highlights the areas involved.</p>'
     +head('Controls')+'<p>Drag to rotate. Use the wheel or pinch to zoom. Pan with two fingers or hold Shift while dragging. Pause stops the motion.</p>'
     +(touchMap?head('On a phone')+'<p>Drag the handle above a card up to expand it or down to collapse it. Swipe up on the arrow tab to hide the browser bars. Swipe down to restore them. A full-screen button appears when supported.</p>':'')
     +note('Keys 1–4 change the view, arrows rotate, + and − zoom. Space pauses motion, Esc goes back and Home resets the view.')
@@ -1686,7 +1689,7 @@ function getContent(path){
   +head('204 возражения')+'<p>Выберите астероид, комету или корабль. Корабль стреляет по цели с орбиты, астероиды и кометы летят к ней. Если вопрос затрагивает несколько мест, все они указаны в разборе.</p>'
   +note('У каждого возражения один объект. Размер и форма помогают различать объекты. Они ничего не говорят о силе довода. Мелкая космическая пыль служит фоном.')
   +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту. Кнопка «Архив» открывает версию, которую разбирали в статье.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
-  +head('Вид «Сфера»')+'<p>Наведите курсор на планету или возражение. На телефоне удерживайте палец на объекте. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
+  +head('Вид «Сфера»')+'<p>Сфера медленно вращается. Чтобы остановить вращение, наведите курсор на объект или удерживайте на нём палец. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
   +(touchMap?head('На телефоне')+'<p>Вращайте карту одним пальцем. Двумя пальцами можно менять масштаб и сдвигать карту. Чтобы развернуть карточку, потяните за полоску над ней вверх. Потяните вниз, чтобы свернуть.</p><p>Чтобы спрятать панели браузера, потяните вверх за прямоугольник со стрелками. Обратный жест возвращает панели. Если браузер поддерживает полноэкранный режим, его можно включить кнопкой в шапке.</p>':'')
   +note('Клавиши 1–4 меняют вид, стрелки поворачивают карту, + и − меняют масштаб. Пробел останавливает движение. Esc возвращает на шаг назад, Home возвращает к общему плану.')
   +head('Обозначения')+note('Короткая подпись станции «МФ» означает «Монофеноменализм». Числа рядом с пунктами показывают количество связанных возражений. Одно и то же возражение может быть связано с несколькими пунктами.')
@@ -2254,9 +2257,22 @@ function transferCamera(node){
  let old=atNode(camFocus),next=atNode(node);
  swipeX+=camAmt*(next.x-old.x);swipeY+=camAmt*(next.y-old.y);
 }
+const sphereFrameMs=1000/20, sphereRadiansPerSecond=TAU/240;
+let nextSphereFrame=0,spinAfter=0;
+function rotateSphere(dt){
+ if(mode!==1||paused)return;
+ const manual=gesture||abs(vx)+abs(vy)>.007||abs(targetYaw-yaw)>.002
+   ||(sphere>.99&&abs(targetIncl-inclination)>.002)||abs(targetZoom-zoom)>.002;
+ if(manual){spinAfter=anim+1.6;return}
+ if(hover||route||trav){spinAfter=max(spinAfter,anim+.5);return}
+ const turn=sphereRadiansPerSecond*dt*ease((anim-spinAfter)/1.2);
+ // Advance both angles together. Pause and pointer capture stop the drift immediately.
+ yaw+=turn;targetYaw+=turn;
+}
 function setMode(m){
  if(m<0||m>3)return;
  clearHover();disappear();mode=m;
+ nextSphereFrame=0;spinAfter=anim;
  for(let [i,b] of Array.from(modals).entries())b.setAttribute('aria-pressed',String(i===m));
  targetIncl=pitch(m);vx=vy=0;
  if(!active&&!focused){wantedX=wantedY=0;targetZoom=homeZoom()}
@@ -2272,6 +2288,7 @@ function showMotion(){
 function pause(){
  paused=!paused;showMotion();redo=true;
  if(paused){vx=vy=0}
+ else if(mode===1)spinAfter=anim;
 }
 function origin(){
  closeAll(false);targetZoom=homeZoom();targetIncl=pitch(mode);targetYaw=adj(yaw,0);
@@ -2358,7 +2375,7 @@ function dragEnd(ev){
  if(ev.type==='pointerup'){
    if(!tagged&&dial&&!dial.panning&&hypot(ev.clientX-dial.a,ev.clientY-dial.b)<(ev.pointerType==='touch'?8:5))engage(dial.hit);
 
-   else if(tagged&&dial&&performance.now()-dial.ts<85&&!calm){
+   else if(tagged&&dial&&performance.now()-dial.ts<85&&!calm&&!(mode===1&&paused)){
      vx=limit(vx,-3.4,3.4)*.68;vy=limit(vy,-1.7,1.7)*.35
    }else vx=vy=0;
  }else vx=vy=0;
@@ -2376,7 +2393,11 @@ function listen(){
  $('less').onclick=()=>zoomAt(targetZoom/1.24);
  setupScreen();
  window.addEventListener('blur',()=>{pointerCache.clear();gesture=false;dial=zoomNode=prevSpan=tipC=null;vx=vy=0;clearHover()});
- document.addEventListener('visibilitychange',()=>{lastFrame=0;redo=true});
+ document.addEventListener('visibilitychange',()=>{lastFrame=nextSphereFrame=0;redo=true});
+ reduced.addEventListener?.('change',e=>{
+  calm=e.matches;
+  if(calm&&!paused)pause();
+ });
  window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||!canRun)return;
   if(e.target.closest?.('input,textarea,select,[contenteditable=true]')){
@@ -2427,15 +2448,21 @@ function updateButtons(){
 function loop(ms){
  requestAnimationFrame(loop);
  if(!canRun||document.hidden)return;
- let er=(ms-lastFrame)*.001;
- if(er<.031&&!gesture&&!redo&&moving<.0005&&!trav)return;
- let dt=lastFrame?limit(er,.001,.076):.017;lastFrame=ms;
+ let er=lastFrame?(ms-lastFrame)*.001:.017;
+ if(mode===1){
+  // Keep a fixed 50 ms cadence even when the display rate is not a multiple of 20.
+  if(ms+.25<nextSphereFrame)return;
+  if(!nextSphereFrame||ms-nextSphereFrame>=sphereFrameMs)nextSphereFrame=ms;
+  nextSphereFrame+=sphereFrameMs;
+ }else if(lastFrame&&er<.031&&!gesture&&!redo&&moving<.0005&&!trav)return;
+ let dt=limit(er,.001,.076);lastFrame=ms;
  if(!gesture&&(abs(vx)+abs(vy))>.007){
   targetYaw+=vx*dt;targetIncl=limit(targetIncl+vy*dt,minTilt,maxTilt);vx*=exp(-5.3*dt);vy*=exp(-9*dt);redo=true;
  }
  if(paused&&!fading&&!redo&&moving<.0005&&!trav)return;
  played+=trav?min(er,.18):dt;
  if(!paused)anim+=dt;
+ rotateSphere(limit(er,0,.2));
  let a=calm?1:1-exp(-dt*(gesture?29:9.1)),f=calm?1:1-exp(-dt*7.7);
  moving=0;
  function step(value,target,rate=a,eps=.00046){
