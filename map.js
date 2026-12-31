@@ -519,7 +519,6 @@ function drawZones(){
   let h=warmth[o.i],highlight=h>.1;let a=o.a-wedge,b=o.a+wedge;let hue=holo>.5?cold:o.hue;
   let sector=.023+.115*h;
   patch(null,319,489,a+.005,b-.005,hue,normal*(.046+h*.156));
-  if(sphere>.01)slice(o,sphere*h);
  
   if(sphere>.005){
     orb(o.r,o.hue,.8,(.054+.095*h)*sphere,0,TAU,o.id);
@@ -579,75 +578,10 @@ function drawZones(){
   c.setLineDash(r===516?[]:[1,6]);orb(r,arcs,.75,.22*alpha);c.setLineDash([]);
  }
 }
-// A projected spherical patch can fold back over itself near the limb.
-// Batch triangles with one screen winding so overlaps fill once, without seams.
-const patchCache=new Map();
-function sphericalPatch(r,a,b){
- let signature=[sx,sy,scale,pix,yaw,inclination,cameraDistance].join('/');
- if(patchCache.signature!==signature){patchCache.clear();patchCache.signature=signature}
- let handle=r+' '+a+' '+b;
- if(patchCache.has(handle))return patchCache.get(handle);
- let path=new Path2D(),density=limit(.62*sqrt(r*scale*pix),9,24);
- let cols=Math.ceil((b-a)*density),rows=Math.ceil(PI*density);
- function face(p,q,s){
-  let cross=(q.x-p.x)*(s.y-p.y)-(q.y-p.y)*(s.x-p.x);
-  if(abs(cross)<1e-10)return;
-  if(cross<0){let swap=q;q=s;s=swap}
-  path.moveTo(p.x,p.y);path.lineTo(q.x,q.y);path.lineTo(s.x,s.y);path.closePath()
- }
- let prev=[];
- for(let j=0;j<=rows;j++){
-  let lat=PI*(j/rows-.5),d=r*cos(lat),h=r*sin(lat),row=[];
-  for(let i=0;i<=cols;i++){
-   row.push(coord(d,mix(a,b,i/cols),h));
-   if(i&&j){
-    face(prev[i-1],prev[i],row[i]);
-    face(prev[i-1],row[i],row[i-1])
-   }
-  }
-  prev=row
- }
- patchCache.set(handle,path);
- return path
-}
-function slice(o,power){
- if(power<.002)return;
- let a=o.a-wedge+.006,b=o.a+wedge-.006,lo=246,hi=480,ink=o.hue;
- function point(r,k,l){return coord(r*cos(l),k,r*sin(l))}
- function edge(r,k,start=-PI/2,end=PI/2){
-  for(let i=0;i<=52;i++){
-   let p=point(r,k,mix(start,end,i/52));c.lineTo(p.x,p.y)
-  }
- }
- function paintFace(op){c.closePath();c.globalAlpha=op*power;c.fillStyle=ink;c.fill();c.globalAlpha=1}
- for(let k of [a,b]){
-  c.beginPath();edge(hi,k);edge(lo,k,PI/2,-PI/2);paintFace(.125);
-  c.beginPath();edge(hi,k);stroke(ink,1.05,power*.36)
- }
- for(let r of [lo,hi]){
-  c.globalAlpha=power*(r===hi?.21:.07);
-  c.fillStyle=ink;c.fill(sphericalPatch(r,a,b),'nonzero');c.globalAlpha=1;
-  for(let j=-4;j<=4;j++){
-   let l=j*.307;
-   orb(r*cos(l),ink,.76,power*(r===hi?.125:.05),a,b,null,r*sin(l))
-  }
- }
- for(let i=1;i<5;i++){
-  c.beginPath();edge(hi,mix(a,b,i/5));stroke(ink,.8,.085*power)
- }
- for(let l of [-PI/2,PI/2,0]){
-  for(let k of [a,b]){
-   let p=point(lo,k,l),q=point(hi,k,l);
-   seg(p.x,p.y,q.x,q.y,ink,1,.25*power)
-  }
- }
- let p=atNode(o);glow(ink,p.x,p.y,128*p.k,.38*power);
-}
 function heat(){
  fading=false;
- // A moving camera would rebuild the fading selection mesh at every new angle.
  if(mode===1&&(!hover||gesture&&tagged)){
-  warmth.fill(0);patchCache.clear();return
+  warmth.fill(0);return
  }
  let dest=hover?.kind==='obj'?hover.node:hover?.kind==='sector'?hover:null;
  for(let o of LOCS){
@@ -1809,7 +1743,7 @@ function getContent(path){
     +head('Monophenomenalism station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
     +head('204 objections')+'<p>Each asteroid, comet or spacecraft represents one objection. Its path shows what the objection addresses. Size and shape help distinguish the objects. They do not measure the strength of the argument.</p>'
     +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Under Sources, select a title to read the text or Archive to open the version used in the article.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
-    +head('Sphere view')+'<p>The sphere resumes its slow rotation as soon as you release it. Hover over an object or touch and hold it to pause. The closer a thesis shell is to the Sun, the brighter its rim. Color highlights the areas involved.</p>'
+    +head('Sphere view')+'<p>The sphere resumes its slow rotation as soon as you release it. Hover over an object or touch and hold it to pause. The closer a thesis shell is to the Sun, the brighter its rim.</p>'
     +head('Controls')+'<p>Drag to rotate. Use the wheel or pinch to zoom. Pan with two fingers or hold Shift while dragging. Pause stops the motion.</p>'
     +(touchMap?head('On a phone')+'<p>Drag the handle above a card up to expand it or down to collapse it. Swipe up on the arrow tab to hide the browser bars. Swipe down to restore them. A full-screen button appears when supported.</p>':'')
     +note('Keys 1–4 change the view, arrows rotate, + and − zoom. Space pauses motion, Esc goes back and Home resets the view.')
@@ -1824,7 +1758,7 @@ function getContent(path){
   +head('204 возражения')+'<p>Выберите астероид, комету или корабль. Корабль стреляет по цели с орбиты, астероиды и кометы летят к ней. Если вопрос затрагивает несколько мест, все они указаны в разборе.</p>'
   +note('У каждого возражения один объект. Размер и форма помогают различать объекты. Они ничего не говорят о силе довода. Мелкая космическая пыль служит фоном.')
   +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту. Кнопка «Архив» открывает версию, которую разбирали в статье.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
-  +head('Вид «Сфера»')+'<p>После ручного поворота сфера сразу продолжает медленно вращаться. Чтобы остановить её, наведите курсор на объект или удерживайте на нём палец. Чем ближе оболочка тезиса к Солнцу, тем ярче её край. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
+  +head('Вид «Сфера»')+'<p>После ручного поворота сфера сразу продолжает медленно вращаться. Чтобы остановить её, наведите курсор на объект или удерживайте на нём палец. Чем ближе оболочка тезиса к Солнцу, тем ярче её край.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
   +(touchMap?head('На телефоне')+'<p>Вращайте карту одним пальцем. Двумя пальцами можно менять масштаб и сдвигать карту. Чтобы развернуть карточку, потяните за полоску над ней вверх. Потяните вниз, чтобы свернуть.</p><p>Чтобы спрятать панели браузера, потяните вверх за прямоугольник со стрелками. Обратный жест возвращает панели. Если браузер поддерживает полноэкранный режим, его можно включить кнопкой в шапке.</p>':'')
   +note('Клавиши 1–4 меняют вид, стрелки поворачивают карту, + и − меняют масштаб. Пробел останавливает движение. Esc возвращает на шаг назад, Home возвращает к общему плану.')
   +head('Обозначения')+note('Короткая подпись станции «МФ» означает «Монофеноменализм». Числа рядом с пунктами показывают количество связанных возражений. Одно и то же возражение может быть связано с несколькими пунктами.')
