@@ -2134,7 +2134,7 @@ function openReader(id=null){
  if(id)selectCatalog(id,{remember:false});
 }
 $('reading').onclick=()=>route==='catalog'?closeAll():openReader();
-function followHash(){syncLanguage();let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else openRoute('o'+id);}
+function followHash(){syncLanguage();let m=location.hash.match(/^#(read-)?CR-(\d{3})$/i);if(!m||!src(Number(m[2])))return;let id=Number(m[2]);if(m[1])openReader(id);else{openRoute('o'+id);openRoute('replay');}}
 addEventListener('hashchange',()=>{if(canRun)followHash();});
 
 
