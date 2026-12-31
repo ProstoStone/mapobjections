@@ -1545,24 +1545,64 @@ function sourcePair(index,override){
  return '<span class="source-pair">'+link+original+'</span>';
 }
 const baseURL=(id,title)=>sourcePair(DATA.ref[id],title);
-const citations=t=>t.cit.map(i=>sourcePair(i)).join(' ');
-const prose=s=>esc(s).replace(/\*(istina|pravda)\*/g,'<em>$1</em>');
+// Keep the map and the list on the same edition. Only expand a list entry when it is opened.
+const edition=t=>DATA.readings[t.id-1];
+const arrowOut='<span aria-hidden="true">↗</span>';
+function referenceRow(i){
+ const [label,url,hint,pin,pinTitle]=DATA.references[i];
+ const link=(href,caption,cls,title)=>'<a class="'+cls+'" href="'+esc(href)+'"'+newTab
+    +(title?' title="'+esc(title)+'"':'')+'>'+caption+'</a>';
+ return '<li>'+link(url,esc(label)+(pin?'':' '+arrowOut),'kv-source',hint)
+   +(pin?link(pin,tr('Архив','Archive')+' '+arrowOut,'kv-archive',pinTitle):'')+'</li>';
+}
+function cardHeading(t){
+ return '<span class="kv-target">'+esc(t.target)+'</span><span class="kv-context">'+esc(t.context)+'</span>';
+}
 function renderCard(t,reading=false){
- const block=(label,content,cls='')=>'<div class="card-part '+cls+'"><span class="brief-label">'+label+'</span><p>'+content+'</p></div>';
- const conclusion='<strong>'+esc(t.status)+'.</strong> '+prose(t.conclusion);
+ const r=edition(t),id=key(t.id),hash=stableHash(t.id);
+ const mapLabel=tr('Ссылка на '+id+' на интерактивной карте',id+' on the interactive map');
+ const copyLabel=tr('Скопировать ссылку на '+id+' на интерактивной карте','Copy the link to '+id+' on the interactive map');
+ const where=r.where.map(([caption,url,label])=>'<div class="kv-where"><span>'+esc(caption)+'</span>'
+  +'<a href="'+esc(url)+'"'+newTab+'>'+esc(label)+' '+arrowOut+'</a></div>').join('');
+ const part=(kind,label,body)=>'<div class="kv-part '+kind+'"><h4>'+esc(label)+'</h4>'+body+'</div>';
+ const para=s=>'<p>'+esc(s)+'</p>';
+ const sources='<details class="card-sources"'+(reading?'':' id="fullText"')+'><summary>'
+  +tr('Источники','Sources')+' <span class="kv-count">'+r.refs.length+'</span></summary>'
+  +'<p class="kv-note">'+esc(r.note)+'</p><ul class="kv-sources">'+r.refs.map(referenceRow).join('')+'</ul></details>';
  return '<div class="entry-copy">'
-  +block(tr('Предмет','At issue'),prose(t.subject),'subject')
-  +block(tr('Возражение','Objection'),prose(t.objection))
-  +block(tr('Ответ','Reply'),prose(t.a))
-  +block(tr('Статус критики','Assessment of the objection'),prose(t.assessment),'assessment')
-  +block(tr('Вывод','Conclusion'),conclusion,'conclusion')
+  +(reading?'':cardHeading(t)+title(t.q))
+  +'<p class="kv-short"><b>'+tr('Короткий ответ.','Short answer.')+'</b> '+esc(t.a)+'</p>'+where
+  +'<div class="kv-links"><a href="'+hash+'">'+mapLabel+'</a>'
+  +'<button type="button" class="action kv-copy" data-copy="'+hash+'" aria-label="'+copyLabel+'">'+tr('Копировать','Copy')+'</button></div>'
+  +part('kv-object',t.subjectTitle,r.quote+para(t.subject))
+  +part('kv-point',tr('В чём состоит возражение','What is the objection?'),r.challenge||t.objection.split('\n').map(para).join(''))
+  +part('kv-point',tr('Ответ в рамках монофеноменализма','The reply within monophenomenalism'),r.reply)
+  +part('kv-assessment',tr('Оценка критики после разбора','Assessment of the objection'),'<p><b>'+esc(t.status)+'</b> '+esc(t.assessment)+'</p>')
+  +part('kv-point kv-result',t.conclusionTitle,para(t.conclusion))
   +'<a class="article-link" href="'+esc(t.article)+'" hreflang="'+document.documentElement.lang+'"'+newTab+' title="'+esc(t.articleTitle)+'">'
-  +'<span>'+tr('Полный разбор в Каталоге критики','Full article in the Catalog of Criticism')+'</span><b>'+key(t.id)+' ↗</b></a>'
-  +'<details class="card-sources"'+(reading?'':' id="fullText"')+'><summary>'+tr('Источники','Source texts')+'</summary><div class="cite">'+citations(t)+'</div></details></div>';
+  +'<span>'+tr('Полный разбор в Каталоге критики','Full article in the Catalog of Criticism')+'</span><b>'+id+' '+arrowOut+'</b></a>'
+  +sources+cardNavigation(t,reading)+'</div>';
+}
+function cardNavigation(t,reading){
+ const b=byID[t.id-1],next=t.id%items.length+1;
+ const step=(n,caption='')=>'<button type="button" class="action'+(caption?' kv-continue':'')+'" data-go="o'+n+'" title="'+esc(src(n).q)+'">'
+   +(caption?'<span>'+caption+'</span>':'')+key(n)+uiIcon('next')+'</button>';
+ return '<div class="kv-nav"><h4>'+tr('На карте','On the map')+'</h4>'+placeRow(b)
+  +'<div class="flex pairs">'+actionBtn('replay',b.form==='ship'?tr('Выстрел','Replay shot'):tr('Траектория','Replay path'),'replay')
+  +step(next)+(t.nextInGroup?step(t.nextInGroup,tr('Дальше в разделе','Continue in this section')):'')+'</div>'
+  +(t.other.length?'<h4>'+tr('Похожие вопросы','Related questions')+'</h4>'+itemRows(t.other.map(src)):'')
+  +'<div class="kv-bottom"><button class="action" type="button" data-top="'+t.id+'">'+uiIcon('up')+tr('К началу','Back to top')+'</button>'
+  +'<a href="'+stableHash(t.id,true)+'">'+(reading?tr('Ссылка на ','Link to ')+key(t.id):tr('Читать в списке','Reading view'))+'</a>'
+  +'<button type="button" class="action" data-index>'+tr('Все вопросы','All questions')+'</button></div></div>';
+}
+function readingTerms(t){
+ const r=edition(t);
+ return [t.target,t.context,t.subjectTitle,t.conclusionTitle,r.quote,r.reply,...r.where.map(pair=>pair[2]),
+  ...r.refs.map(i=>DATA.references[i][0])].join(' ');
 }
 const searchNorm=v=>String(v||'').toLowerCase().replace(/ё/g,'е').replace(/<[^>]*>/g,' ').replace(/[^\p{L}\p{N}.]+/gu,' ').trim();
 const searchIndex=items.map(t=>({t,terms:searchNorm([
- key(t.id),t.q,t.subject,t.objection,t.a,t.assessment,t.status,t.conclusion,t.articleTitle,
+ key(t.id),t.q,t.subject,t.objection,t.a,t.assessment,t.status,t.conclusion,t.articleTitle,readingTerms(t),
  DATA.groups[t.g-1],DATA.types[t.k],...t.targets.flatMap(p=>[p,DATA.paras[p]||'']),
  t.main,DATA.paras[t.main]||'',...t.cit.map(i=>DATA.sources[i][0])
 ].join(' '))}));
@@ -1583,9 +1623,6 @@ function setStable(id,reading=false){
  const hash=id?stableHash(id,reading):'';
  if(location.hash!==hash)history.replaceState(history.state,'',location.pathname+location.search+hash);
  syncLanguage();
-}
-function directLink(id,reading=false){
- return '<a class="direct-link" href="'+stableHash(id,reading)+'" title="'+tr('Постоянный адрес ','Permalink for ')+key(id)+'">'+tr('Ссылка на ','Link to ')+key(id)+'</a>';
 }
 const countText=(n,one,two,many)=>n+' '+(n%100>=11&&n%100<=14?many:n%10===1?one:n%10>=2&&n%10<=4?two:many);
 const objections=n=>english?n+(n===1?' objection':' objections'):countText(n,'возражение','возражения','возражений');
@@ -1621,7 +1658,7 @@ const actionBtn=(to,t,ic)=>'<button type="button" class="action" data-go="'+to+'
 const topicOf=t=>t[0]==='T'?'n'+t:t[0]==='F'?'nmf':'p'+t;
 function placeRow(b){
  let m=b.it.main,o=b.node;
- return o.kind==='sector'?row('p'+m,esc(DATA.paras[m])+'<em>'+o.name+' · § '+m+'</em>',dotFor(o)):nodeRow(o)
+ return o.kind==='sector'?row('p'+m,esc(DATA.paras[m])+'<em>'+o.name+' · § '+m+'</em>',dotFor(o),byPara(m).length):nodeRow(o)
 }
 function getContent(path){
  let kind=path[0],id=path.slice(1),html='',label='',accent=golds,activeNode=null,selectedItem=null,sectionKey=null;
@@ -1633,7 +1670,7 @@ function getContent(path){
     +head('Seven planets')+'<p>Each planet represents a chapter of the Model of the Phenomenon. Select a section number on a ring to see the objections connected to it on the inner orbit. Diamonds mark terms and additional materials.</p>'
     +head('Monophenomenalism station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
     +head('204 objections')+'<p>Each asteroid, comet or spacecraft represents one objection. Its path shows what the objection addresses. Size and shape help distinguish the objects. They do not measure the strength of the argument.</p>'
-    +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Source texts lead to relevant passages. The arrow beside a source opens the archived version.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
+    +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Under Sources, select a title to read the text or Archive to open the version used in the article.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
     +head('Sphere view')+'<p>Hover over a planet or objection, or press and hold on a touch screen. Colors show the areas involved.</p>'
     +head('Controls')+'<p>Drag to rotate. Use the wheel or pinch to zoom. Pan with two fingers or hold Shift while dragging. Pause stops the motion.</p>'
     +(touchMap?head('On a phone')+'<p>Drag the handle above a card up to expand it or down to collapse it. Swipe up on the arrow tab to hide the browser bars. Swipe down to restore them. A full-screen button appears when supported.</p>':'')
@@ -1648,7 +1685,7 @@ function getContent(path){
   +head(tr('Станция «Монофеноменализм»','Monophenomenalism station'))+'<p>На сиреневой орбите находится станция «Монофеноменализм». Нажмите на станцию или на свободное место в её поясе, чтобы открыть '+objections(MF.links.length)+'. Некоторые из них касаются и других разделов карты.</p>'
   +head('204 возражения')+'<p>Выберите астероид, комету или корабль. Корабль стреляет по цели с орбиты, астероиды и кометы летят к ней. Если вопрос затрагивает несколько мест, все они указаны в разборе.</p>'
   +note('У каждого возражения один объект. Размер и форма помогают различать объекты. Они ничего не говорят о силе довода. Мелкая космическая пыль служит фоном.')
-  +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту, стрелка рядом с ним - к зафиксированной версии.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
+  +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту. Кнопка «Архив» открывает версию, которую разбирали в статье.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
   +head('Вид «Сфера»')+'<p>Наведите курсор на планету или возражение. На телефоне удерживайте палец на объекте. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
   +(touchMap?head('На телефоне')+'<p>Вращайте карту одним пальцем. Двумя пальцами можно менять масштаб и сдвигать карту. Чтобы развернуть карточку, потяните за полоску над ней вверх. Потяните вниз, чтобы свернуть.</p><p>Чтобы спрятать панели браузера, потяните вверх за прямоугольник со стрелками. Обратный жест возвращает панели. Если браузер поддерживает полноэкранный режим, его можно включить кнопкой в шапке.</p>':'')
   +note('Клавиши 1–4 меняют вид, стрелки поворачивают карту, + и − меняют масштаб. Пробел останавливает движение. Esc возвращает на шаг назад, Home возвращает к общему плану.')
@@ -1667,10 +1704,7 @@ function getContent(path){
  }else if(kind==='o'){
   selectedItem=byID[Number(id)-1];let b=selectedItem,t=b.it,o=b.node;
   label=key(t.id)+' · '+DATA.types[t.k];accent=o.hue;
-  html=title(t.q)+directLink(t.id)+renderCard(t)
-   +head(tr('На карте','On the map'))+placeRow(b)
-   +'<div class="flex pairs">'+actionBtn('replay',b.form==='ship'?tr('Выстрел','Replay shot'):tr('Траектория','Replay path'),'replay')+'<button class="action" data-go="o'+(t.id%items.length+1)+'">'+key(t.id%items.length+1)+uiIcon('next')+'</button></div>';
-  if(t.other.length)html+=head(tr('Связанные вопросы','Related questions'))+itemRows(t.other.map(src));
+  html=renderCard(t);
  }else{
   let o=kind==='p'?DICT[id[0]]:DICT[id];if(!o)return null;
   accent=o.hue;activeNode=o;
@@ -1747,6 +1781,7 @@ function openRoute(next,restore=null,replace=false){
  $('layers').setAttribute('aria-expanded',String(route==='dir'));
  setWide(restore?restore.wide:next==='catalog'?(catalogWide??!narrow):!touchPortrait||!active);
  panel.classList.toggle('catalog',next==='catalog');
+ smaller.hidden=larger.hidden=next!=='catalog'&&next[0]!=='o';
  copy.innerHTML=state.html;
  if(next==='catalog')mountCatalog();
  if(restore?.full&&$('fullText'))$('fullText').open=true;
@@ -1801,10 +1836,51 @@ function chooseObject(o){
  else if(o.kind==='obj'){if(o===focused)openRoute('replay');else openRoute('o'+o.id)}
  else openRoute('n'+o.id)
 }
+const smaller=$('smaller'),larger=$('larger');
+let textSize=0;
+function resizeText(step){
+ textSize=limit(step,-2,5);
+ panel.style.setProperty('--kv-scale',String(1+textSize*.1));
+ smaller.disabled=textSize===-2;larger.disabled=textSize===5;
+}
+smaller.onclick=()=>resizeText(textSize-1);
+larger.onclick=()=>resizeText(textSize+1);
+async function copyAddress(button){
+ const uri=new URL(button.dataset.copy,location.href);
+ uri.search='';
+ let copied=false;
+ try{await navigator.clipboard.writeText(uri.href);copied=true}catch{
+  const field=document.createElement('textarea');
+  field.value=uri.href;field.readOnly=true;field.style.cssText='position:fixed;inset:0;opacity:0';
+  panel.appendChild(field);
+  try{field.select();copied=document.execCommand('copy')}catch{}
+  field.remove();button.focus({preventScroll:true});
+ }
+ if(!copied){window.prompt(tr('Ссылка на карту','Map link'),uri.href);return}
+ button.textContent=tr('Скопировано','Copied');
+ $('announce').textContent=tr('Ссылка скопирована','Link copied');
+ setTimeout(()=>{button.textContent=tr('Копировать','Copy')},1800);
+}
+function showAllQuestions(){
+ openReader();
+ group.value='0';$('readerSearch').value='';revealId=null;
+ pages.querySelectorAll('details[id^="entry"][open]').forEach(d=>d.open=false);
+ catalogHistory=[];catalogSelected=null;focused=null;clearHover();cancelAttack();
+ pages.querySelectorAll('details.selected').forEach(d=>d.classList.remove('selected'));
+ $('back').hidden=!hist.length;
+ showGroup();setStable(null);$('readerSearch').focus({preventScroll:true});redo=true;
+}
 copy.addEventListener('click',e=>{
- if(reader.contains(e.target))return;
- let but=e.target.closest('[data-go]');if(!but)return;
- openRoute(but.dataset.go)
+ const but=e.target.closest('button');
+ if(!but)return;
+ if(but.hasAttribute('data-copy')){copyAddress(but);return}
+ if(but.hasAttribute('data-index')){showAllQuestions();return}
+ if(but.hasAttribute('data-top')){
+  if(reader.contains(but))selectCatalog(Number(but.dataset.top),{remember:false});
+  else{copy.scrollTop=0;copy.focus({preventScroll:true})}
+  return;
+ }
+ if(!reader.contains(but)&&but.dataset.go)openRoute(but.dataset.go);
 });
 $('layers').onclick=()=>route==='dir'?closeAll():openRoute('dir');
 $('help').onclick=()=>route==='guide'?previous():openRoute('guide');
@@ -1855,14 +1931,16 @@ function buildReader(){
  const empty='<p id="readerEmpty" class="note" role="status" hidden>'
   +tr('Ничего не найдено. Попробуйте другое слово, номер CR или выберите другой раздел.','No matches. Try a different keyword, CR number or section.')+'</p>';
  function entry(t){
-  const related=t.other.map(n=>'<button class="ref" data-go="o'+n+'" title="'+esc(src(n).q)+'">'+key(n)+'</button>').join('　');
-  return '<details id="entry'+t.id+'"><summary><small>'+key(t.id)+'</small><span>'+esc(t.q)+'</span></summary>'
-   +'<div class="readbody">'+directLink(t.id,true)+renderCard(t,true)
-   +(related?'<h4>'+tr('Связанные вопросы','Related questions')+'</h4>'+related:'')+'</div></details>';
+  return '<details id="entry'+t.id+'"><summary><small>'+key(t.id)+'</small><span class="kv-question">'+cardHeading(t)
+   +'<span class="kv-title">'+esc(t.q)+'</span></span></summary><div class="readbody"></div></details>';
  }
  pages.innerHTML='<article>'+intro+empty+DATA.groups.map((name,i)=>'<section id="g'+(i+1)+'"><h3>'+esc(name)+'</h3>'
   +items.filter(t=>t.g===i+1).map(entry).join('')+'</section>').join('')+'</article>';
  built=true;
+}
+function loadEntry(entry){
+ const body=entry.querySelector('.readbody');
+ if(!body.firstChild)body.innerHTML=renderCard(src(Number(entry.id.slice(5))),true);
 }
 function showGroup(reset=true){
  const query=$('readerSearch').value, found=new Set(searchItems(query).map(t=>t.id));let shown=0;
@@ -1918,7 +1996,7 @@ function selectCatalog(id,{remember=true,scroll=null}={}){
  let target=$('entry'+id);if(!target)return;
  if(catalogSelected!==id)reportPortalStep();
  if(target.hidden||target.closest('section').hidden){revealId=id;showGroup(false);}
- catalogSelected=id;target.open=true;
+ loadEntry(target);catalogSelected=id;target.open=true;
  for(let d of pages.querySelectorAll('details[id^="entry"].selected'))d.classList.toggle('selected',d===target);
  target.classList.add('selected');
  setStable(id,true);focusCatalogObject(id);
@@ -1929,9 +2007,18 @@ function selectCatalog(id,{remember=true,scroll=null}={}){
 }
 pages.onclick=e=>{
  let b=e.target.closest('button[data-go]');
- if(b){selectCatalog(Number(b.dataset.go.slice(1)));return;}
+ if(b){
+  const dest=b.dataset.go;
+  if(dest[0]==='o')selectCatalog(Number(dest.slice(1)));
+  else if(dest==='replay'){
+   const id=Number(b.closest('details[id^="entry"]').id.slice(5));
+   openRoute('o'+id);openRoute('replay');
+  }else openRoute(dest);
+  return;
+ }
  let summary=e.target.closest('summary'),entry=summary?.parentElement;
  if(entry?.id.startsWith('entry')){let id=Number(entry.id.slice(5));
+  if(!entry.open)loadEntry(entry);
   if(entry.open&&catalogSelected!==id){e.preventDefault();selectCatalog(id,{scroll:pages.scrollTop});}
   else if(!entry.open)requestAnimationFrame(()=>{if(route==='catalog'&&entry.open&&catalogSelected!==id)selectCatalog(id,{scroll:pages.scrollTop});});
  }
@@ -1952,7 +2039,7 @@ language.addEventListener('click',e=>{
  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
  const query=$('readerSearch').value.trim();
  const state={href:language.href,at:Date.now(),route,mode,paused,wide:panel.classList.contains('wide'),
-  group:group.value,query:/^(?:CR[\s-]*|§\s*)?[\d.]+$/i.test(query)?query:''};
+  textSize,group:group.value,query:/^(?:CR[\s-]*|§\s*)?[\d.]+$/i.test(query)?query:''};
  try{sessionStorage.setItem(switchKey,JSON.stringify(state))}catch{}
 });
 function restoreView(){
@@ -1962,6 +2049,7 @@ function restoreView(){
   sessionStorage.removeItem(switchKey);
  }catch{}
  if(!saved||saved.href!==location.href||Date.now()-saved.at>30000){followHash();return}
+ if(Number.isInteger(saved.textSize))resizeText(saved.textSize);
  if(Number.isInteger(saved.mode)&&saved.mode!==mode)setMode(saved.mode);
  if(typeof saved.paused==='boolean'){paused=saved.paused;showMotion()}
  if(saved.route==='catalog'){

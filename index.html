@@ -41,6 +41,7 @@ layout: null
 <link rel="stylesheet" href="style.css?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}">
 <link rel="preload" href="assets/sky.webp" as="image">
 <script defer src="catalog.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
+<script defer src="readings.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 <script defer src="https://prostostone.github.io/portal-return.js?v=mapobjections-20261229"></script>
 <script defer src="map.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 </head>
@@ -107,6 +108,8 @@ layout: null
 <div class="bar">
 <button type="button" id="back" class="tool" aria-label="Назад" title="Назад"><svg><use href="#i-back"/></svg></button>
 <span id="eyebrow"></span>
+<button type="button" class="tool type-size" id="smaller" aria-label="Уменьшить шрифт" title="Уменьшить шрифт" hidden>A−</button>
+<button type="button" class="tool type-size" id="larger" aria-label="Увеличить шрифт" title="Увеличить шрифт" hidden>A+</button>
 <button type="button" class="tool" id="enlarge" aria-label="Развернуть" title="Развернуть"><svg><use href="#i-maxread"/></svg></button>
 <button type="button" class="tool" id="close" aria-label="К карте" title="К карте · Esc"><svg><use href="#i-close"/></svg></button>
 </div>

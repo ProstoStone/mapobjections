@@ -464,15 +464,7 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
  #stage header .brand h1{font-size:9.3px;letter-spacing:.03em}
 }
 
-/* The map and list share one objection, one assessment and one conclusion. */
-#copy .entry-copy{margin:8px 0 15px}
-#copy .card-part{margin:0 0 18px}
-#copy .card-part p,#panel.wide #copy .card-part p{margin:0;line-height:1.62}
-#copy .entry-copy .brief-label{display:block;font:700 11px/1.45 Orbit,Arial,sans-serif;letter-spacing:.115em;color:#adc9df;margin:0 0 5px}
-#copy .subject p{color:#c3d6e8}
-#copy .assessment{border-top:1px solid var(--rule);padding-top:16px}
-#copy .conclusion{border-left:2px solid #ffd080b5;padding-left:14px}
-#copy .conclusion .brief-label,#copy .conclusion strong{color:#ffdc9b}
+/* Full bilingual entries in the map and reading view. */
 #copy .article-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:2px 0 12px;padding:12px 14px;border:1px solid #f4cd8259;border-radius:12px;background:#ffe4aa0d;color:#ffe1a3;font-size:14px;line-height:1.45;text-decoration:none}
 #copy .article-link b{font:12px/1.3 var(--mono);white-space:nowrap;flex-shrink:0}
 #copy .article-link :last-child,#copy .card-sources>summary{margin:0}
@@ -480,10 +472,95 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 #copy .card-sources{margin:0 0 12px;border:0;border-bottom:1px solid var(--rule)}
 #copy .card-sources>summary{font-size:14px;font-weight:400;color:#bed3e9;padding:9px 0 12px}
 #copy .card-sources:not([open])>summary:after{content:'+'}
-#copy .card-sources .cite{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 15px;line-height:1.4}
-#copy .card-sources .source-pair{margin:0;align-items:center}
-#copy .card-sources .source-pin{font-size:14px;padding:5px}
 #copy .preface{margin:14px 0}
 #copy .preface .source-pair{margin:0 0 4px}
 #reader .entry-copy .article-link{margin-bottom:10px}
 @media(max-width:370px){#copy .article-link{font-size:13px;gap:8px;padding:10px 11px}}
+
+/* Keep type controls local to the text, leaving the map and its geometry unchanged. */
+#panel{--kv-scale:1;--kv-base:15px;--kv-title:1.53em}
+#panel.wide{--kv-base:16px;--kv-title:1.73em}
+#eyebrow{min-width:0}
+#panel .type-size{font-size:14px;font-weight:700;letter-spacing:-.025em}
+#panel #copy .entry-copy,#panel #copy .kv-question{
+ font-size:calc(var(--kv-base)*var(--kv-scale));line-height:1.6;color:#dee8f4;
+ min-width:0;overflow-wrap:anywhere;text-align:left
+}
+#panel #copy .entry-copy{margin:0}
+#panel #copy .entry-copy :where(span,b,li,svg,button,a,div:last-child){margin-bottom:0}
+#panel #copy .entry-copy :where(h2,p,h4,blockquote,ul){margin:0;padding:0;font-size:inherit;line-height:inherit;color:inherit}
+#panel #copy .kv-target,#panel #copy .kv-context{display:block;line-height:1.4}
+#panel #copy .kv-target{font-weight:700;color:var(--light);letter-spacing:-.006em}
+#panel #copy .kv-context{margin-top:.52em;font-size:.88em;color:#bccddd}
+#panel #copy .entry-copy h2,#panel #reader details[open]>summary .kv-title{
+ display:block;margin:.31em 0 .52em;letter-spacing:-.034em;line-height:1.23;font-size:var(--kv-title);
+ font-weight:700;text-wrap:pretty;color:var(--paper)
+}
+#panel #reader details:not([open])>summary .kv-target,#panel #reader details:not([open])>summary .kv-context{display:none}
+#panel #reader details[id^="entry"][open]>summary{align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding-bottom:0}
+#panel #reader details[id^="entry"][open]>summary .kv-question{flex-basis:100%;order:1}
+#panel #reader details[id^="entry"][open]>summary .kv-title{font-size:1.37em}
+#panel #reader details[id^="entry"]>summary .kv-question{line-height:1.45}
+#panel #reader details[id^="entry"]>summary:hover .kv-title{color:var(--light)}
+#panel #reader details[id^="entry"]>summary{margin:0}
+#panel #copy .entry-copy .kv-short{font-size:1.04em}
+#panel #copy .entry-copy .kv-short b{color:var(--blue)}
+.kv-where,.kv-links,.kv-bottom,.kv-sources li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.kv-where,.kv-links,.kv-bottom{font-size:.855em;line-height:1.47;color:#b6c9db}
+.kv-where{margin-top:1.18em}
+.kv-where+.kv-where{margin-top:.55em}
+.kv-where a{font-weight:700}
+.kv-links{margin-top:.68em;padding-bottom:1.15em;border-bottom:1px solid var(--rule)}
+#panel #copy .kv-links .kv-copy{font-size:.94em;min-height:34px;padding:5px 12px;color:#d1e6fa}
+#panel #copy .kv-links a{flex:1 0 min(58%,15em)}
+#panel #copy .entry-copy .kv-part{margin-top:1.48em}
+#panel #copy .entry-copy .kv-part h4{font-size:1.13em;font-weight:700;letter-spacing:-.013em;line-height:1.36;margin:0 0 .55em;text-wrap:pretty;color:var(--paper)}
+#panel #copy .entry-copy p+p{margin-top:.72em}
+#panel #copy .entry-copy b{color:var(--paper)}
+#panel #copy .entry-copy blockquote{border-left:2px solid #587897;padding-left:.98em;margin:.78em 0 .84em;font-size:.94em;color:#ccddef;line-height:1.53}
+#panel #copy blockquote :is(.qh,.quote-heading){display:block;font-weight:700;line-height:1.43;font-size:.97em;margin-bottom:.42em}
+#panel #copy blockquote p+a{margin-top:.87em}
+#panel #copy .entry-copy .omit{color:var(--fade)}
+.kv-point h4{position:relative}
+.kv-point h4:before{content:"";position:absolute;top:.68em;left:-13px;transform:translateY(-50%);width:5px;height:5px;border-radius:50%;color:var(--blue);background:currentColor;box-shadow:0 0 5px currentColor,0 0 11px #8ad5ff9e}
+#panel #copy .entry-copy .formula{font-size:1.06em;font-weight:700;display:flex;flex-wrap:wrap;gap:.3em 1.4em;color:#bfe4ff;font-variant-numeric:tabular-nums;letter-spacing:.025em}
+.formula span{min-width:0;max-width:100%;text-wrap:pretty}
+#panel #copy .entry-copy .kv-assessment{border-top:1px solid var(--rule);padding-top:1.25em;font-size:.96em}
+#panel #copy .entry-copy .kv-assessment h4{font-size:1em;letter-spacing:0;color:#bacee1}
+#panel #copy .entry-copy .kv-result{margin-top:1.1em}
+#panel #copy .entry-copy .kv-result h4,#panel #copy .entry-copy .article-link b{color:var(--light)}
+.kv-result h4:before{color:var(--gold);box-shadow:0 0 5px currentColor,0 0 11px #ffcf6d8a}
+#panel #copy .entry-copy .kv-result p{font-weight:700;color:var(--paper)}
+#panel #copy .entry-copy .article-link{margin:1.4em 0 .67em;font-size:.925em;flex-wrap:wrap;gap:5px 12px;color:#ffdfa0}
+#panel #copy .entry-copy .article-link>span{flex:1 0 min(62%,15em)}
+#panel #copy .entry-copy .article-link b{font-size:.89em}
+#panel #copy .card-sources>summary{font-size:.95em;gap:9px;line-height:1.4}
+#panel #copy .card-sources>summary .kv-count{flex:1;margin:0;font: .88em var(--mono);color:var(--fade)}
+#panel #copy .entry-copy .kv-note{color:var(--fade);font-size:.86em;line-height:1.5;margin:0 0 .8em}
+#panel #copy .entry-copy .kv-sources{list-style:none;margin:0 0 .77em}
+.kv-sources li{border-top:1px solid #accde51c;padding:.59em 0;line-height:1.45;font-size:.91em}
+.kv-source{min-width:0;flex:1 0 min(56%,14em)}
+#panel #copy .kv-archive{font-size:.86em;color:#c7dcf0;text-decoration:none;border:1px solid #8da3bc55;padding:.33em .74em;border-radius:20px;white-space:nowrap}
+#panel #copy .kv-archive:hover{border-color:var(--light);color:var(--light)}
+#panel #copy .kv-nav h4{font-size:.78em;font-weight:700;line-height:1.42;letter-spacing:.11em;text-transform:uppercase;margin:1.8em 0 .5em;color:#b4c9db}
+#panel #copy .kv-nav .row{font-size:.95em;overflow-wrap:anywhere}
+#panel #copy .kv-nav .row b{font-size:inherit}
+#panel #copy .kv-nav .action{font-size:.93em}
+#panel #copy .kv-nav .action svg{flex:none}
+#panel #copy .kv-nav .pairs{gap:10px}
+#panel #copy .kv-nav .kv-continue{width:100%;justify-content:space-between;border-color:#f6d68756;color:#ffdfa0;background:#f6d68708}
+.kv-continue span{flex:1;text-align:left}
+.kv-bottom{padding-top:1.05em;margin-top:1em;border-top:1px solid var(--rule);gap:10px}
+#panel #copy .kv-bottom .action{font-weight:400;min-height:38px;font-size:1em}
+@media(max-width:600px),(max-height:540px){
+ #panel,#panel.wide{--kv-title:1.45em;--kv-base:15px}
+ #panel #copy .entry-copy .kv-part h4{font-size:1.1em}
+ #panel #copy .kv-nav .pairs .action{padding:9px 12px;font-size:.9em}
+ .kv-point h4:before{left:-10px;width:4px;height:4px}
+ #panel #copy .entry-copy .kv-where{flex-direction:column;align-items:flex-start}
+}
+@media(max-width:370px){
+ #panel .bar .type-size{width:32px}
+ #panel .bar #eyebrow{font-size:9px;letter-spacing:.05em;margin:0}
+ #panel #copy .entry-copy .kv-bottom a{order:1;flex-basis:100%;text-align:center}
+}
