@@ -1839,9 +1839,11 @@ function chooseObject(o){
 const smaller=$('smaller'),larger=$('larger');
 let textSize=0;
 function resizeText(step){
+ if(route==='catalog')rememberPosition();
  textSize=limit(step,-2,5);
  panel.style.setProperty('--kv-scale',String(1+textSize*.1));
  smaller.disabled=textSize===-2;larger.disabled=textSize===5;
+ if(route==='catalog')restorePosition();
 }
 smaller.onclick=()=>resizeText(textSize-1);
 larger.onclick=()=>resizeText(textSize+1);
@@ -1955,7 +1957,7 @@ function showGroup(reset=true){
  $('intro').hidden=group.value!=='0'||!!query.trim();
  $('readerSearchCount').textContent=objections(shown)+(revealId&&!found.has(revealId)||revealId&&+group.value&&src(revealId).g!==+group.value?tr(' + связанное',' + related'):'');
  $('readerEmpty').hidden=shown>0||!!revealId;
- if(reset){pages.scrollTop=0;syncCatalogSelection();}
+ if(reset){pages.scrollTop=0;readingPosition=null;syncCatalogSelection();}
 }
 function syncCatalogSelection(){
  if(route!=='catalog')return;
@@ -1971,11 +1973,10 @@ function syncCatalogSelection(){
 group.onchange=()=>{revealId=null;showGroup()};$('readerSearch').oninput=()=>{revealId=null;showGroup()};
 function mountCatalog(){
  if(!built){buildReader();showGroup(false);}
- reader.hidden=false;copy.appendChild(reader);pages.scrollTop=catalogScroll;
+ reader.hidden=false;copy.appendChild(reader);pages.scrollTop=catalogScroll;restorePosition();
  if(catalogSelected)requestAnimationFrame(()=>{if(route==='catalog')focusCatalogObject(catalogSelected);});
 }
 function parkCatalog(){
- stopAlignment();
  catalogScroll=pages.scrollTop;catalogWide=panel.classList.contains('wide');
  reader.hidden=true;document.body.appendChild(reader);
 }
@@ -1990,34 +1991,38 @@ function focusCatalogObject(id){
  wantedX=panX+tx-point.x;wantedY=panY+ty-point.y;clampPan();
  clearHover();redo=true;
 }
-// A deep link can open a long entry while the list is still laying out.
-// Keep its heading below the search bar until the initial reflow ends.
-let stopAlignment=()=>{};
-function alignEntry(target){
- const controller=new AbortController();
- const {signal}=controller;
- const align=()=>{
-  if(signal.aborted||route!=='catalog'||!target.open||target.hidden)return;
-  const dy=target.getBoundingClientRect().top-pages.getBoundingClientRect().top-8;
-  if(abs(dy)>1)pages.scrollTop+=dy;
- };
- const stop=()=>{
-  controller.abort();
-  pages.style.removeProperty('overflow-anchor');
-  stopAlignment=()=>{};
- };
- stopAlignment=stop;
- for(const type of ['wheel','touchstart','pointerdown','keydown','input']){
-  panel.addEventListener(type,stop,{passive:true,capture:true,signal});
+// Keep a reading position relative to the visible text. A different width or
+// text size can rewrap hundreds of questions above it, changing their height.
+let readingPosition=null;
+function rememberPosition(anchor=null){
+ if(route!=='catalog'||!pages.clientWidth)return;
+ const box=pages.getBoundingClientRect();
+ if(!anchor&&pages.scrollTop>0){
+  const hit=document.elementFromPoint(box.left+box.width/2,box.top+min(22,box.height/2));
+  anchor=hit?.closest('summary,p,h3,h4,li,button,.article-link,details');
+  if(anchor&&!pages.contains(anchor))anchor=null;
  }
- pages.style.setProperty('overflow-anchor','none');
- target.querySelector('summary').focus({preventScroll:true});
- align();
- requestAnimationFrame(()=>{align();requestAnimationFrame(align)});
- setTimeout(()=>{if(!signal.aborted){align();stop()}},350);
+ readingPosition=anchor?{anchor,offset:anchor.getBoundingClientRect().top-box.top,width:pages.clientWidth}:null;
+}
+function restorePosition(){
+ if(route!=='catalog'||!readingPosition||!pages.clientWidth)return;
+ const {anchor,offset}=readingPosition;
+ if(!anchor.getClientRects().length){readingPosition=null;return}
+ const dy=anchor.getBoundingClientRect().top-pages.getBoundingClientRect().top-offset;
+ if(abs(dy)>.5)pages.scrollTop+=dy;
+ readingPosition.width=pages.clientWidth;
+}
+pages.style.overflowAnchor='none';
+pages.addEventListener('scroll',()=>{
+ if(!readingPosition||readingPosition.width===pages.clientWidth)rememberPosition();
+},{passive:true});
+if(typeof ResizeObserver!=='undefined'){
+ const resizeReader=new ResizeObserver(()=>{
+  if(readingPosition&&readingPosition.width!==pages.clientWidth)restorePosition();
+ });
+ resizeReader.observe(pages);
 }
 function selectCatalog(id,{remember=true,scroll=null}={}){
- stopAlignment();
  let t=src(id);if(!t)return;
  if(route!=='catalog')openRoute('catalog');
  if(remember&&catalogSelected&&catalogSelected!==id){catalogHistory.push({id:catalogSelected,scroll:pages.scrollTop});if(catalogHistory.length>60)catalogHistory.shift();}
@@ -2030,8 +2035,8 @@ function selectCatalog(id,{remember=true,scroll=null}={}){
  setStable(id,true);focusCatalogObject(id);
  $('back').hidden=!hist.length&&!catalogHistory.length;
  $('announce').textContent=key(id)+' · '+t.q;
- if(scroll!=null)pages.scrollTop=scroll;
- else alignEntry(target);
+ if(scroll!=null){pages.scrollTop=scroll;rememberPosition();}
+ else{target.querySelector('summary').focus({preventScroll:true});pages.scrollTop+=target.getBoundingClientRect().top-pages.getBoundingClientRect().top-8;rememberPosition(target);}
 }
 pages.onclick=e=>{
  let b=e.target.closest('button[data-go]');
