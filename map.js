@@ -53,13 +53,14 @@ function byPara(t){if(!linked.has(t))linked.set(t,items.filter(b=>b.targets.incl
 const glowCache={};
 function glow(color,x,y,r,a=1,squash=1){
  if(a<=.001||r<.4||x+r<0||x-r>W||y+r*squash<0||y-r*squash>H)return;
- if(!glowCache[color]){
-  let s=size(192,192),g=s.getContext('2d'),g1=g.createRadialGradient(96,96,.1,96,96,96);
+ const dim=mode===1&&r*pix*max(squash,1)<25?48:192,key=color+dim;
+ if(!glowCache[key]){
+  const m=dim/2,s=size(dim,dim),g=s.getContext('2d'),g1=g.createRadialGradient(m,m,.1,m,m,m);
   for(let [t,l] of [[0,'ff'],[.065,'de'],[.18,'8b'],[.37,'3f'],[.57,'17'],[.8,'06'],[1,'00']])g1.addColorStop(t,color+l);
-  g.fillStyle=g1;g.fillRect(0,0,192,192);glowCache[color]=s;
+  g.fillStyle=g1;g.fillRect(0,0,dim,dim);glowCache[key]=s;
  }
  let aa=c.globalAlpha;c.globalAlpha=aa*unit(a);
- c.drawImage(glowCache[color],x-r,y-r*squash,2*r,2*r*squash);
+ c.drawImage(glowCache[key],x-r,y-r*squash,2*r,2*r*squash);
  c.globalAlpha=aa;
 }
 function dot(x,y,r,color,a=1){
@@ -164,7 +165,29 @@ function atNode(o){
  let r=o.kind==='sector'?mix(o.r,401,flat):o.r;
  return plane(o.id,a,r);
 }
+// A circle in perspective. Twelve cubic arcs keep the paths on their projected
+// orbits, including edge-on views. The scale ratios recover the tangents before projection.
+const arcCount=12,arcAngle=TAU/arcCount,arcHandle=2*Math.tan(arcAngle/4)/(3*sin(arcAngle));
+const arcPoints=new Array(arcCount);
+function projectedRing(ctx,point){
+ const pts=arcPoints,n=arcCount;
+ for(let i=0;i<n;i++)pts[i]=point(i*arcAngle);
+ for(let i=0;i<n;i++){
+  const p=pts[i],a=pts[(i+n-1)%n],b=pts[(i+1)%n],t=arcHandle*p.k;
+  p.dx=t*((b.x-p.x)/b.k+(p.x-a.x)/a.k);
+  p.dy=t*((b.y-p.y)/b.k+(p.y-a.y)/a.k)
+ }
+ ctx.moveTo(pts[0].x,pts[0].y);
+ for(let i=0;i<n;i++){
+  const a=pts[i],b=pts[(i+1)%n];
+  ctx.bezierCurveTo(a.x+a.dx,a.y+a.dy,b.x-b.dx,b.y-b.dy,b.x,b.y)
+ }
+ ctx.closePath()
+}
 function orbitPath(r,a=0,b=TAU,id=null,rev=false,steps=0,shift=0){
+ if(sphere===1&&a===0&&b===TAU&&!rev&&!steps){
+  projectedRing(c,t=>plane(id,t,r,shift));return
+ }
  let count=steps||max(3,Math.ceil(abs(b-a)*max(18,19*sqrt(zoom))));
  for(let i=0;i<=count;i++){let t=a+(b-a)*i/count,p=plane(id,t,r,shift);if(!i&&!rev)c.moveTo(p.x,p.y);else c.lineTo(p.x,p.y)}
 }
@@ -196,8 +219,10 @@ function frameSky(){
  skyWidth=image.naturalWidth*density;skyHeight=image.naturalHeight*density;
  skyX=round((W-skyWidth)/2);skyY=round((H-skyHeight)/2);
 }
+let skyYaw=0,skyTilt=0;
 function background(){
- let off=sin(yaw*.56),ky=inclination-.6;
+ if(mode!==1){skyYaw=sin(yaw*.56);skyTilt=inclination-.6}
+ let off=skyYaw,ky=skyTilt;
  let k=round(120*off),y=round(ky*54),idx=[W,H,k,y,round(holo*40)].join('/');
  if(!tex.sky||idx===lastSky)return;
  lastSky=idx;
@@ -226,6 +251,7 @@ function stardust(){
  for(let {u,v,z,d,s} of stars){
   let x=((u+.5+.04*sin(yaw+z*2)*z+anim*.00014*(.6+z))%1)*skyWidth+skyX;
   let y=((v+1+.05*(inclination+.2)*z+anim*.000014)%1)*skyHeight+skyY;
+  if(x< -14||y< -14||x>W+14||y>H+14)continue;
   let alpha=unit((.14+.68*z)*(.71+.23*sin(s+anim*(.31+z*.83))))*(1-.65*holo);
   if(d>.996)starpoint(x,y,.5+z*.7,'#8dcfff',alpha);
   else dot(x,y,.24+.55*d,d<.82?'#daecff':'#ffce99',alpha);
@@ -256,41 +282,105 @@ function sun(p,r){
   gridOrb(x,y,r,'#fff099',holo,.38,anim*.24);
  }
 }
-let buffers=new Map();
+let buffers=new Map(),planetRefresh=0;
+// Lighting depends on dot products. Share lookup tables across all seven planets.
+let lighting;
+function lightTables(){
+ if(lighting)return lighting;
+ const diffuse=new Float32Array(4097),haze=new Float32Array(4097),shine=new Float32Array(2049);
+ for(let i=0;i<=4096;i++){
+  const d=(i-2048)/2048;
+  diffuse[i]=pow(unit(d+.05),.66);
+  haze[i]=exp(-abs(d)*6)*.095;
+  if(i<=2048)shine[i]=pow(i/2048,22)
+ }
+ return lighting={diffuse,haze,shine}
+}
+// Cache projected texture coordinates and surface normals until the raster size changes.
+function planetMesh(rad,id,angle,raw){
+ const n=rad*2,total=n*n;
+ const z=new Float32Array(total),u=new Float32Array(total),row=new Uint32Array(total);
+ const ca=cos(angle),sa=sin(angle),offset=[.54,.54,.603,.48,.56,.58,.55][id];
+ for(let j=0,k=0;j<n;j++){
+  const y=(j+.5)/rad-1;
+  for(let i=0;i<n;i++,k++){
+   const x=(i+.5)/rad-1,sq=1-x*x-y*y;
+   if(sq<=0)continue;
+   const depth=z[k]=sqrt(sq);
+   u[k]=(atan2(x*ca-y*sa,depth)/TAU+offset)*768;
+   const v=min(383,floor((Math.asin(y*ca+x*sa)/PI+.5)*384));
+   row[k]=(v+id*384)*768*4;
+   raw[k*4+3]=min(255,sq*rad*168)
+  }
+ }
+ return {z,u,row}
+}
 function shadePlanet(p,r,o,center){
  let rad=limit(round(r*pix*1.09),13,175),id=o.i;
  let img=buffers.get(id);
+ const cached=mode===1;
+ if(cached){
+  // Reuse each raster across changes in perspective and small changes in zoom.
+  const bound=active===o?152:96;
+  rad=min(rad,bound);
+  if(img?.mesh&&img.r<=bound&&img.r>=rad*.92&&img.r<=rad*1.65)rad=img.r;
+  else rad=min(bound,Math.ceil(rad*1.1/8)*8)
+ }
  let az=atan2(center.y-p.y,center.x-p.x),ph=limit((center.z-p.z)/o.r*.56+.32,-.09,.81);
  let spin=anim*.0023+yaw*.087,angle=[-.28,.28,-.18,.12,-.4,.31,1.21][id];
- let sign=[rad,round(az*56),round(ph*40),round(spin*216)].join();
- if(!img||img.sig!==sign){
-  if(!img||img.r!==rad){
-   let sc=size(rad*2,rad*2),ct=sc.getContext('2d');
-   img={c:sc,ct,r:rad,buf:ct.createImageData(2*rad,2*rad)};buffers.set(id,img)
+ let sign=[cached,rad,round(az*56),round(ph*40),round(spin*216+(cached?id/7:0))].join();
+ // Only positions and silhouettes have to change on every drag frame. Refresh
+ // each visible texture in turn. Release, pause and selection use current lighting.
+ if(cached&&gesture&&tagged&&img?.mesh&&img.r===rad){
+  const age=(id-planetRefresh+7)%7;
+  if(age>=2&&abs(ph-img.phase)<.35&&abs(phase(az-img.angle))<.6){
+   c.drawImage(img.c,p.x-r,p.y-r,2*r,2*r);return
   }
-  img.sig=sign;
+ }
+ if(!img||img.sig!==sign){
+  if(!img||img.r!==rad||cached!==!!img.mesh){
+   let sc=size(rad*2,rad*2),ct=sc.getContext('2d');
+   img={c:sc,ct,r:rad,buf:ct.createImageData(2*rad,2*rad)};
+   if(cached)img.mesh=planetMesh(rad,id,angle,img.buf.data);
+   buffers.set(id,img)
+  }
+  img.sig=sign;img.angle=az;img.phase=ph;
   let raw=img.buf.data;
   let la=sqrt(1-ph*ph),lx=cos(az)*la,ly=sin(az)*la;
   let ca=cos(angle),sa=sin(angle);
-  let ocean=id===1,atten=1;
+  const specular=id===1?.6:.18,mesh=img.mesh,table=mesh&&lightTables();
+  const shift=(spin-floor(spin))*768;
   let tt=palette[id],tint=[1,3,5].map(i=>parseInt(tt.slice(i,i+2),16));
   for(let j=0,l=0;j<2*rad;j++){
    let yy=(j+.5)/rad-1;
    for(let i=0;i<2*rad;i++,l+=4){
-    let xx=(i+.5)/rad-1,z=1-yy*yy-xx*xx;
-    if(z<0){raw[l+3]=0;continue}z=sqrt(z);
-    let rel=xx*lx+yy*ly+z*ph,
-        alt=yy*ca+xx*sa, lon=atan2(xx*ca-yy*sa,z);
-    let tx=floor((lon/TAU+spin+[.54,.54,.603,.48,.56,.58,.55][id]+10)%1*768),ty=min(383,floor((Math.asin(alt)/PI+.5)*384));
-    let idx=((ty+id*384)*768+tx)*4;
-    let light=pow(unit(rel+.05),.66),rim=pow(1-z,3)*max(.23,.94+rel*.92);
-    let haze=exp(-abs(rel)*6)*.095,spec=pow(unit((2*rel*z-ph)),22)*(ocean?.6:.18);
-    let limb=pow(1-z,8)*.41;
+    const xx=(i+.5)/rad-1,k=l>>2;
+    let z,idx,light,haze,spec,rel;
+    if(mesh){
+     z=mesh.z[k];if(!z)continue;
+     idx=mesh.row[k]+4*(floor(mesh.u[k]+shift)%768);
+     rel=xx*lx+yy*ly+z*ph;
+     const d=limit(round(rel*2048)+2048,0,4096);
+     light=table.diffuse[d];haze=table.haze[d];
+     spec=table.shine[round(unit(2*rel*z-ph)*2048)]*specular
+    }else{
+     z=1-yy*yy-xx*xx;
+     if(z<0){raw[l+3]=0;continue}z=sqrt(z);
+     rel=xx*lx+yy*ly+z*ph;
+     const alt=yy*ca+xx*sa,lon=atan2(xx*ca-yy*sa,z);
+     const tx=floor((lon/TAU+spin+[.54,.54,.603,.48,.56,.58,.55][id]+10)%1*768);
+     const ty=min(383,floor((Math.asin(alt)/PI+.5)*384));
+     idx=((ty+id*384)*768+tx)*4;
+     light=pow(unit(rel+.05),.66);
+     haze=exp(-abs(rel)*6)*.095;spec=pow(unit(2*rel*z-ph),22)*specular;
+     raw[l+3]=min(255,z*z*rad*168)
+    }
+    const edge=1-z,sq=edge*edge,fourth=sq*sq;
+    const rim=edge*sq*max(.23,.94+rel*.92),limb=fourth*fourth*.41;
     let ambient=.085+.07*(1-z);
     raw[l]=surface[idx]*(ambient+1.23*light)+tint[0]*(rim*.65+haze)+spec*195+55*limb;
     raw[l+1]=surface[idx+1]*(ambient+1.08*light)+tint[1]*(rim*.94+haze)+spec*184+53*limb+3;
     raw[l+2]=surface[idx+2]*(ambient+.94*light)+tint[2]*(rim*1.16+haze)+spec*161+55*limb+9;
-    raw[l+3]=min(255,z*z*rad*168);
    }
   }
   img.ct.putImageData(img.buf,0,0);
@@ -372,32 +462,52 @@ function hologram(){
 // Sphere overlays many paths in projection. Only dim the guides, never the markers or labels.
 const sphereGuideAlpha=.14;
 const guideOpacity=()=>mix(1,sphereGuideAlpha,sphere);
+// All five shells share a centre. Their illumination is constant at every
+// camera angle, so rasterise the translucent layers once and scale them together.
+const sunward=r=>(RX[RX.length-1]-r)/(RX[RX.length-1]-RX[0]);
+let shells=null;
+const shellPad=224;
+function shellLayer(){
+ if(shells)return shells;
+ shells=size(shellPad*4,shellPad*4);
+ const ctx=shells.getContext('2d');
+ ctx.setTransform(2,0,0,2,shellPad*2,shellPad*2);
+ for(let i=RX.length-1;i>=0;i--){
+  const r=RX[i],towardSun=sunward(r);
+  const light=towardSun*(.55+.45*towardSun);
+  const fill=ctx.createRadialGradient(0,0,0,0,0,r);
+  fill.addColorStop(0,'#ffd56d00');fill.addColorStop(.78,'#ffb23604');
+  fill.addColorStop(.94,'#ffbc4424');fill.addColorStop(1,'#ffe38da1');
+  ctx.beginPath();ctx.arc(0,0,r,0,TAU);
+  ctx.globalAlpha=.082+.26*light;ctx.fillStyle=fill;ctx.fill();
+  ctx.globalAlpha=.075+.29*light;ctx.strokeStyle='#ffdc8d';ctx.lineWidth=1.1;ctx.stroke()
+ }
+ return shells
+}
 function globe(){
  if(sphere<.005)return;
- const q=atNode(HUB),wire=sphere*sphereGuideAlpha;
- for(let i=4;i>=0;i--){
-  let rr=RX[i],radius=rr*scale;
-  let fill=c.createRadialGradient(q.x,q.y,0,q.x,q.y,radius);
-  fill.addColorStop(0,'#ffd56d00');fill.addColorStop(.83,'#ffb23608');fill.addColorStop(.97,'#ffbf3b22');fill.addColorStop(1,'#ffde72a1');
-  dot(q.x,q.y,radius,fill,wire*.61);
-  ring(q.x,q.y,radius,golds,.9,wire*.48);
- }
- for(let i=-4;i<=4;i++)orb(223*cos(i*.289),golds,.7,.31*wire,0,TAU,null,223*sin(i*.289));
- for(let l=0;l<14;l++){
-  let t=l*PI/14;c.beginPath();
-  for(let j=0;j<=96;j++){
-   let p=coord(223,t+TAU*j/96,0,PI/2,t);
-   c.lineTo(p.x,p.y);
+ const q=atNode(HUB),wire=sphere*sphereGuideAlpha,r=shellPad*scale;
+ c.globalAlpha=sphere;c.drawImage(shellLayer(),q.x-r,q.y-r,r*2,r*2);c.globalAlpha=1;
+ function meridians(radius,n,ink,width,alpha){
+  c.beginPath();
+  for(let l=0;l<n;l++){
+   const t=l*PI/n;
+   projectedRing(c,a=>coord(radius,t+a,0,PI/2,t))
   }
-  stroke('#ffcf7e',.7,wire*.18);
+  stroke(ink,width,wire*alpha)
  }
- // Outer guide cage
- for(let l=0;l<6;l++){
-  let t=l*PI/6;c.beginPath();
-  for(let j=0;j<=92;j++){let p=coord(466,t+TAU*j/92,0,PI/2,t);c.lineTo(p.x,p.y)}
-  stroke('#80b0d7',.63,wire*.19);
+ function parallels(radius,count,step,ink,width,alpha){
+  c.beginPath();
+  for(let i=-count;i<=count;i++){
+   const d=radius*cos(i*step),h=radius*sin(i*step);
+   projectedRing(c,t=>arr(d,t,h))
+  }
+  stroke(ink,width,wire*alpha)
  }
- for(let i=-3;i<=3;i++)orb(466*cos(i*.346),'#8fbad8',.8,.22*wire,0,TAU,null,466*sin(i*.346));
+ parallels(223,4,.289,golds,.7,.31);
+ meridians(223,14,'#ffcf7e',.7,.18);
+ meridians(466,6,'#80b0d7',.63,.19);
+ parallels(466,3,.346,'#8fbad8',.8,.22);
  ring(q.x,q.y,466*scale,'#95c4e7',.85,wire*.52);
 }
 const wedge=PI/7;
@@ -457,6 +567,7 @@ function drawZones(){
    dot(p.x,p.y,1.37,ink,.88*(1-.58*sphere));
   }
  }
+ if(alpha<.005)return;
  let nn=180;
  c.beginPath();
  for(let i=0;i<nn;i++){
@@ -476,7 +587,7 @@ function sphericalPatch(r,a,b){
  if(patchCache.signature!==signature){patchCache.clear();patchCache.signature=signature}
  let handle=r+' '+a+' '+b;
  if(patchCache.has(handle))return patchCache.get(handle);
- let path=new Path2D(),density=limit(sqrt(r*scale*pix),13,46);
+ let path=new Path2D(),density=limit(.62*sqrt(r*scale*pix),9,24);
  let cols=Math.ceil((b-a)*density),rows=Math.ceil(PI*density);
  function face(p,q,s){
   let cross=(q.x-p.x)*(s.y-p.y)-(q.y-p.y)*(s.x-p.x);
@@ -534,6 +645,10 @@ function slice(o,power){
 }
 function heat(){
  fading=false;
+ // A moving camera would rebuild the fading selection mesh at every new angle.
+ if(mode===1&&(!hover||gesture&&tagged)){
+  warmth.fill(0);patchCache.clear();return
+ }
  let dest=hover?.kind==='obj'?hover.node:hover?.kind==='sector'?hover:null;
  for(let o of LOCS){
    let connected=hover?.kind==='obj'&&hover.it.targets.some(t=>sect(t)===o.id);
@@ -580,7 +695,7 @@ function thesisMarks(p){
    let size=base+(bold?1.4:0);
    if(hypot(q.x-p.x,q.y-p.y)<r+6)continue;
    if(camAmt>.1&&active===o)continue;
-   glow('#ffc142',q.x,q.y,size*2.7,bold?.77:.43);
+   glow('#ffc142',q.x,q.y,size*2.7,bold?.77:.43+.23*sphere*sunward(o.r));
    dot(q.x,q.y,size+.85,'#100e10',.79);
    ring(q.x,q.y,size,bold?'#ffefb9':'#ffce72',bold?1.8:1.28,.99);
    glow('#ffa423',q.x,q.y,size*1.1,.77);
@@ -690,8 +805,13 @@ function stationPaths(){
   }
   line.closePath();return line
  }
- mfZone=path(276);mfZone.addPath(path(317));
- mfPath=path(MF.r);
+ if(sphere===1){
+  mfZone=null;mfPath=new Path2D();
+  projectedRing(mfPath,t=>plane(MF.id,t,MF.r))
+ }else{
+  mfZone=path(276);mfZone.addPath(path(317));
+  mfPath=path(MF.r)
+ }
  mfWidth=37*scale;
 }
 function drawStationZone(){
@@ -699,7 +819,7 @@ function drawStationZone(){
  let goal=0;
  if(active===MF||hover===MF)goal=1;
  else if(!active&&over)goal=over.node===MF ? .86 : mfRelated.has(over.id) ? .58 : 0;
- mfHeat=calm?goal:mix(mfHeat,goal,goal>mfHeat?.27:.2);
+ mfHeat=calm||mode===1&&gesture?goal:mix(mfHeat,goal,goal>mfHeat?.27:.2);
  if(abs(goal-mfHeat)<.004)mfHeat=goal;else fading=true;
  stationPaths();
  const hue=MF.hue,f=mfHeat;
@@ -707,7 +827,7 @@ function drawStationZone(){
  c.save();
  c.fillStyle='#9877ff';c.strokeStyle='#ac91ff';
  c.globalAlpha=visibility*(1-sphere)*(.108+.063*flat+.032*holo+.167*f);
- c.fill(mfZone,'evenodd');
+ if(mfZone)c.fill(mfZone,'evenodd');
  // Give the spherical view a round cross section, also when seen edge on.
  c.lineJoin='round';
  if(sphere>.001){
@@ -727,7 +847,7 @@ function drawStationZone(){
 function inStationZone(x,y){
  if(!mfPath)return false;
  const X=x*pix,Y=y*pix;
- if(sphere<.55&&c.isPointInPath(mfZone,X,Y,'evenodd'))return true;
+ if(mfZone&&sphere<.55&&c.isPointInPath(mfZone,X,Y,'evenodd'))return true;
  c.save();c.lineWidth=max(small?7:4,mfWidth*sphere);
  const hot=c.isPointInStroke(mfPath,X,Y);
  c.restore();return hot
@@ -856,7 +976,7 @@ function drawStation(p,span,detail=false){
  glow('#a48aff',x,y,span*1.09,.34+heat*.39);
  c.translate(x,y);c.rotate(angle);
  c.transform(k,0,k*skew,k*height,0,0);
- if(!detail){
+ if(!detail&&mode!==1){
   c.shadowColor='#030819';c.shadowBlur=limit(span*pix*.085,2,10)
  }
  c.drawImage(map,-120,-68,240,136);
@@ -902,7 +1022,7 @@ const fleets=[
  {beam:'#20ff86',core:'#deffed',metal:['#151c25','#293444','#394555','#4b586a','#64748a','#9baabf'],scale:1.04}
 ];
 const fleetOf=b=>fleets[b.id%2===0?1:0];
-function paintCraft(x,y,length,ex,ey,ez,b){
+function paintCraft(x,y,length,ex,ey,ez,b,compact=false){
  const fleet=fleetOf(b),heavy=fleet===fleets[1],k=length/100;
  const {beam,core,metal}=fleet;
  const project=([u,v,w])=>[u*ex[0]+v*ey[0]+w*ez[0],u*ex[1]+v*ey[1]+w*ez[1]];
@@ -935,6 +1055,18 @@ function paintCraft(x,y,length,ex,ey,ez,b){
     for(let i of [-39,-34,-22])line([i,t,0],[i,v,6*up],'#778494',.64,.8)
    }
    line([-42,v,6*up],[-19,v,6*up],edge,.9)
+ }
+ if(compact){
+  for(const side of sides){
+   const a=[-39,side*(heavy?33:24),0],b=[-43,side*9,up*6],tip=[56,0,0];
+   paint(0,a,[-43,0,0],tip);
+   paint(side<0?1:2,a,b,tip);
+   paint(side<0?3:4,b,[-18,0,up*14],tip);
+   line(a,tip,edge,max(.8,.52/k),.83);
+   if(!heavy)line([-43,side*23,0],[-17,side*23,0],metal[3],max(5,1.16/k))
+  }
+  line([-12,0,up*14],[24,0,up*7],'#7cdeff',max(1,.6/k),.87);
+  motors.forEach(plume);c.restore();return
  }
  if(!heavy)pod(sides[0]);
  for(let s of sides){
@@ -976,7 +1108,7 @@ function fleetJet(b,p,r){
  const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
  const ex=norm(basis(jetCoord(b,0,-12)));
  const ez=norm(cross(ex,basis(jetCoord(b,-12/b.r,0))));
- paintCraft(p.x,p.y,r,ex,cross(ez,ex),ez,b)
+ paintCraft(p.x,p.y,r,ex,cross(ez,ex),ez,b,mode===1&&r*pix<72)
 }
 
 
@@ -1203,7 +1335,7 @@ function playFlight(run,clock){
  return f>=1
 }
 function animateArrival(){
- if(trav&&playFlight(trav,played)){trav=null;redo=true}
+ if(trav&&playFlight(trav,played)){trav=null;invalidate()}
 }
 let idleRun=null,idleDue=5,nextIsShip=Math.random()<.5,lastShot=0,lastFall=0;
 function resetIdle(){
@@ -1212,7 +1344,7 @@ function resetIdle(){
 for(let event of ['pointerdown','wheel','keydown'])window.addEventListener(event,resetIdle,{passive:true,capture:true});
 document.addEventListener('visibilitychange',resetIdle);
 function idleSchedule(){
- if(calm||route||trav||gesture||moving>.008){if(idleRun)resetIdle();return}
+ if(calm||route||trav||gesture||(mode===1&&hover)||moving>.008){if(idleRun)resetIdle();return}
  if(paused||idleRun||anim<idleDue)return;
  const clear=(q,off)=>q.x>off&&q.x<W-off&&q.y>topMargin&&q.y<H-(narrow?142:91);
  let options=objects.filter(b=>{
@@ -1315,6 +1447,7 @@ function drawNames(center){
   labels.push({x:center.x,y:coreY,w:small?80:118,h:24,o:HUB})
  }
  drawThesisLabels(center,rad,alp);
+ if(sphere>.5)avoid.push({x:center.x,y:center.y,w:rad*2+8,h:rad*2+8});
  for(let o of LOCS){
    let p=atNode(o),r=planetSize(o,p);avoid.push({x:p.x,y:p.y,w:2*r+5,h:2*r+5});
  }
@@ -1464,6 +1597,8 @@ function drawFocusedLabel(){
 }
 function draw(){
  if(!tex.sky)return;
+ if(sphereCanvas!==(mode===1))fitCanvas();
+ if(mode===1&&gesture&&tagged)planetRefresh=(planetRefresh+2)%7;
  calc();background();
  inside=[];subSpots=[];mfBox=null;
  markers.length=labels.length=thesisPoints.length=avoid.length=hot.length=0;pointMap.clear();
@@ -1674,7 +1809,7 @@ function getContent(path){
     +head('Monophenomenalism station')+'<p>The Monophenomenalism station travels on the violet orbit. Selecting the station or its belt opens '+objections(MF.links.length)+'. Some also concern other areas of the map.</p>'
     +head('204 objections')+'<p>Each asteroid, comet or spacecraft represents one objection. Its path shows what the objection addresses. Size and shape help distinguish the objects. They do not measure the strength of the argument.</p>'
     +head('Reading the entries')+'<p>Each entry gives the objection and reply, assesses the criticism and explains the conclusion. The Catalog of Criticism link opens the full article. Under Sources, select a title to read the text or Archive to open the version used in the article.</p><p>List view supports searches by CR number, section or keyword. RU switches to the Russian version of the same question.</p>'
-    +head('Sphere view')+'<p>The sphere turns slowly. Hover over an object or touch and hold it to stop the rotation. Color highlights the areas involved.</p>'
+    +head('Sphere view')+'<p>The sphere resumes its slow rotation as soon as you release it. Hover over an object or touch and hold it to pause. The closer a thesis shell is to the Sun, the brighter its rim. Color highlights the areas involved.</p>'
     +head('Controls')+'<p>Drag to rotate. Use the wheel or pinch to zoom. Pan with two fingers or hold Shift while dragging. Pause stops the motion.</p>'
     +(touchMap?head('On a phone')+'<p>Drag the handle above a card up to expand it or down to collapse it. Swipe up on the arrow tab to hide the browser bars. Swipe down to restore them. A full-screen button appears when supported.</p>':'')
     +note('Keys 1–4 change the view, arrows rotate, + and − zoom. Space pauses motion, Esc goes back and Home resets the view.')
@@ -1689,7 +1824,7 @@ function getContent(path){
   +head('204 возражения')+'<p>Выберите астероид, комету или корабль. Корабль стреляет по цели с орбиты, астероиды и кометы летят к ней. Если вопрос затрагивает несколько мест, все они указаны в разборе.</p>'
   +note('У каждого возражения один объект. Размер и форма помогают различать объекты. Они ничего не говорят о силе довода. Мелкая космическая пыль служит фоном.')
   +head('Чтение карточек')+'<p>В каждой карточке есть возражение, ответ, оценка критики и вывод. Ссылка на Каталог критики открывает полную статью. В «Источниках» название ведёт к тексту. Кнопка «Архив» открывает версию, которую разбирали в статье.</p><p>В режиме «Читать списком» доступен поиск по номеру CR, параграфу или слову. Кнопка EN открывает тот же вопрос на английском.</p>'
-  +head('Вид «Сфера»')+'<p>Сфера медленно вращается. Чтобы остановить вращение, наведите курсор на объект или удерживайте на нём палец. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
+  +head('Вид «Сфера»')+'<p>После ручного поворота сфера сразу продолжает медленно вращаться. Чтобы остановить её, наведите курсор на объект или удерживайте на нём палец. Чем ближе оболочка тезиса к Солнцу, тем ярче её край. Цвет показывает, какие области затронуты.</p>'+head('Управление')+'<p>Когда вы не трогаете карту, корабли иногда стреляют, а метеориты падают. Пауза останавливает движение.</p><p>Ведите по карте, чтобы повернуть её. Колесо мыши или два пальца меняют масштаб. Сдвинуть карту можно двумя пальцами или перетаскиванием с Shift.</p>'
   +(touchMap?head('На телефоне')+'<p>Вращайте карту одним пальцем. Двумя пальцами можно менять масштаб и сдвигать карту. Чтобы развернуть карточку, потяните за полоску над ней вверх. Потяните вниз, чтобы свернуть.</p><p>Чтобы спрятать панели браузера, потяните вверх за прямоугольник со стрелками. Обратный жест возвращает панели. Если браузер поддерживает полноэкранный режим, его можно включить кнопкой в шапке.</p>':'')
   +note('Клавиши 1–4 меняют вид, стрелки поворачивают карту, + и − меняют масштаб. Пробел останавливает движение. Esc возвращает на шаг назад, Home возвращает к общему плану.')
   +head('Обозначения')+note('Короткая подпись станции «МФ» означает «Монофеноменализм». Числа рядом с пунктами показывают количество связанных возражений. Одно и то же возражение может быть связано с несколькими пунктами.')
@@ -1750,7 +1885,7 @@ function setWide(v){
 }
 function openRoute(next,restore=null,replace=false){
  if(next==='all'||next==='search')next='catalog';
- if(next==='replay'){if(focused){runAttack(focused);redo=true}return}
+ if(next==='replay'){if(focused){runAttack(focused);invalidate()}return}
  if(!restore&&route===next)return;
  let state=getContent(next);if(!state)return;
  reportPortalStep();
@@ -1791,7 +1926,7 @@ function openRoute(next,restore=null,replace=false){
  copy.scrollTop=restore?.scroll||0;
  $('announce').textContent=state.label+' · '+copy.querySelector('h2').textContent;
  if(document.activeElement!==cvs&&document.activeElement?.closest?.('button')||document.activeElement===document.body)copy.focus({preventScroll:true});
- clearHover();disappear();redo=true
+ clearHover();disappear();invalidate()
 }
 let fromMap=false;
 function cancelAttack(){
@@ -1824,7 +1959,7 @@ function closeAll(rewind=true){
  if(returnFocus)(onReturn?.isConnected&&onReturn!==document.body?onReturn:cvs).focus({preventScroll:true});
  panel.hidden=true;stage.classList.remove('inspect');copy.innerHTML='';
  $('layers').setAttribute('aria-expanded','false');
- clearHover();redo=true
+ clearHover();invalidate()
 }
 function previous(){
  if(route==='catalog'&&catalogHistory.length){let r=catalogHistory.pop();selectCatalog(r.id,{remember:false,scroll:r.scroll});return;}
@@ -1873,7 +2008,7 @@ function showAllQuestions(){
  catalogHistory=[];catalogSelected=null;focused=null;clearHover();cancelAttack();
  pages.querySelectorAll('details.selected').forEach(d=>d.classList.remove('selected'));
  $('back').hidden=!hist.length;
- showGroup();setStable(null);$('readerSearch').focus({preventScroll:true});redo=true;
+ showGroup();setStable(null);$('readerSearch').focus({preventScroll:true});invalidate();
 }
 copy.addEventListener('click',e=>{
  const but=e.target.closest('button');
@@ -1891,7 +2026,7 @@ $('layers').onclick=()=>route==='dir'?closeAll():openRoute('dir');
 $('help').onclick=()=>route==='guide'?previous():openRoute('guide');
 $('back').onclick=previous;
 $('close').onclick=()=>closeAll();
-$('enlarge').onclick=()=>{setWide(!panel.classList.contains('wide'));redo=true};
+$('enlarge').onclick=()=>{setWide(!panel.classList.contains('wide'));invalidate()};
 function hoverInfo(o){
  if(o.kind==='obj')return [key(o.id)+' · '+nameOf(o.node),o.it.q];
  if(o.kind==='slot'){
@@ -1906,14 +2041,14 @@ function hoverInfo(o){
  return [o.name,(o.sub.length?sections(o.sub.length)+' · ':'')+objections(o.links.length)]
 }
 function clearHover(){
- hover=null;tip.hidden=true;hoverKey='';cvs.style.cursor=gesture?'grabbing':'grab';redo=true
+ hover=null;tip.hidden=true;hoverKey='';cvs.style.cursor=gesture?'grabbing':'grab';invalidate()
 }
 function hoverAt(x,y){
  let o=pick(x,y);
  if(!o){if(hover)clearHover();return}
  let k=o.kind+'/'+(o.key||o.id);
  if(hoverKey!==k){
-  hoverKey=k;hover=o;cvs.style.cursor='pointer';redo=true;
+  hoverKey=k;hover=o;cvs.style.cursor='pointer';invalidate();
   let [a,b]=hoverInfo(o);
   tip.innerHTML='<span class="tinytext">'+esc(a)+'</span><strong>'+esc(b)+'</strong>';
   tip.hidden=false;
@@ -1970,7 +2105,7 @@ function syncCatalogSelection(){
  if(open.length===1){selectCatalog(Number(open[0].id.slice(5)),{remember:false,scroll:0});return;}
  if(current||focused){
   pages.querySelectorAll('details.selected').forEach(d=>d.classList.remove('selected'));
-  catalogSelected=null;focused=null;cancelAttack();clearHover();setStable(null);$('announce').textContent=tr('Каталог возражений','List of objections');redo=true;
+  catalogSelected=null;focused=null;cancelAttack();clearHover();setStable(null);$('announce').textContent=tr('Каталог возражений','List of objections');invalidate();
  }
 }
 group.onchange=()=>{revealId=null;showGroup()};$('readerSearch').oninput=()=>{revealId=null;showGroup()};
@@ -1992,7 +2127,7 @@ function focusCatalogObject(id){
  let tx=topPanel?W*.5:max(40,(bounds.left-stageBounds.left)*.5);
  let ty=topPanel?max(60,(bounds.top-stageBounds.top+topMargin)*.5):cy;
  wantedX=panX+tx-point.x;wantedY=panY+ty-point.y;clampPan();
- clearHover();redo=true;
+ clearHover();invalidate();
 }
 // Keep a reading position relative to the visible text. A different width or
 // text size can rewrap hundreds of questions above it, changing their height.
@@ -2237,13 +2372,18 @@ function setupScreen(){
   if(abs(dy)<14)return;
   dragged=true;
   if(dy>75&&!panel.classList.contains('wide'))closeAll();else setWide(dy<0);
-  redo=true
+  invalidate()
  };
  grip.onclick=e=>{if(!dragged||!e.detail)$('enlarge').click()};
  schedule()
 }
 
 let lastFrame=0,lastSent=-1,didSetup=false,canRun=false;
+let sleeping=false;
+function invalidate(){
+ redo=true;
+ if(sleeping&&!document.hidden){sleeping=false;requestAnimationFrame(loop)}
+}
 let moving=0,tipC=null;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 calm=reduced.matches;
@@ -2257,27 +2397,23 @@ function transferCamera(node){
  let old=atNode(camFocus),next=atNode(node);
  swipeX+=camAmt*(next.x-old.x);swipeY+=camAmt*(next.y-old.y);
 }
-const sphereFrameMs=1000/20, sphereRadiansPerSecond=TAU/240;
-let nextSphereFrame=0,spinAfter=0;
-function rotateSphere(dt){
- if(mode!==1||paused)return;
- const manual=gesture||abs(vx)+abs(vy)>.007||abs(targetYaw-yaw)>.002
-   ||(sphere>.99&&abs(targetIncl-inclination)>.002)||abs(targetZoom-zoom)>.002;
- if(manual){spinAfter=anim+1.6;return}
- if(hover||route||trav){spinAfter=max(spinAfter,anim+.5);return}
- const turn=sphereRadiansPerSecond*dt*ease((anim-spinAfter)/1.2);
- // Advance both angles together. Pause and pointer capture stop the drift immediately.
- yaw+=turn;targetYaw+=turn;
+// One small step per displayed frame. Never replay missed steps after a stall.
+const sphereFPS=20,sphereFrameMs=1000/sphereFPS;
+const sphereStep=TAU*.70/(240*sphereFPS);
+let nextSphereFrame=0;
+function rotateSphere(){
+ if(mode!==1||paused||gesture||hover||route||trav)return;
+ yaw+=sphereStep;targetYaw+=sphereStep;
 }
 function setMode(m){
  if(m<0||m>3)return;
  clearHover();disappear();mode=m;
- nextSphereFrame=0;spinAfter=anim;
+ nextSphereFrame=0;
  for(let [i,b] of Array.from(modals).entries())b.setAttribute('aria-pressed',String(i===m));
  targetIncl=pitch(m);vx=vy=0;
  if(!active&&!focused){wantedX=wantedY=0;targetZoom=homeZoom()}
  $('announce').textContent=english?modeNames[m]+' view':'Вид «'+modeNames[m]+'»';
- redo=true;
+ invalidate();
 }
 function showMotion(){
  let title=paused?tr('Продолжить движение','Resume motion'):tr('Остановить движение','Pause motion');
@@ -2286,14 +2422,13 @@ function showMotion(){
  $('motion').setAttribute('aria-pressed',String(paused));
 }
 function pause(){
- paused=!paused;showMotion();redo=true;
+ paused=!paused;showMotion();invalidate();
  if(paused){vx=vy=0}
- else if(mode===1)spinAfter=anim;
 }
 function origin(){
  closeAll(false);targetZoom=homeZoom();targetIncl=pitch(mode);targetYaw=adj(yaw,0);
  wantedX=wantedY=vx=vy=0;
- clearHover();redo=true
+ clearHover();invalidate()
 }
 function clampPan(){
  let factor=max(.24,targetZoom-.23);
@@ -2301,7 +2436,7 @@ function clampPan(){
  wantedY=limit(wantedY,-H*.68*factor,H*.68*factor);
 }
 function zoomAt(z,x=W/2,y=cy){
- clearHover();disappear();redo=true;
+ clearHover();disappear();invalidate();
  let old=targetZoom;
  if((active||focused)&&z<.87&&z<old){
   closeAll(false);targetZoom=homeZoom();wantedX=wantedY=0;return
@@ -2328,11 +2463,14 @@ function dragStart(ev){
  vx=vy=0;tipC=null;
  if(pointerCache.size===1){
   tagged=false;dial={x,y,a:x,b:y,ts:performance.now(),panning:ev.shiftKey||ev.button!==0,hit:pick(x,y)};
-  if(ev.pointerType==='touch'&&dial.hit){hover=dial.hit;redo=true}
+  if(ev.pointerType==='touch'&&dial.hit){hover=dial.hit;invalidate()}
  }else{tagged=true;hover=null;prevSpan=spread();zoomNode=null}
 }
 function spread(){
  let [p,q]=pointerCache.values();return {x:(p.x+q.x)/2,y:(p.y+q.y)/2,d:max(8,hypot(p.x-q.x,p.y-q.y))}
+}
+function followPan(){
+ if(mode===1){zoom=targetZoom;panX=wantedX;panY=wantedY}
 }
 function dragMove(ev){
  if(!canRun)return;
@@ -2346,7 +2484,7 @@ function dragMove(ev){
    let u=spread();
    if(prevSpan){
      zoomAt(targetZoom*(u.d/prevSpan.d),prevSpan.x,prevSpan.y);
-     if(!active&&!focused){wantedX+=u.x-prevSpan.x;wantedY+=u.y-prevSpan.y;clampPan()}
+     if(!active&&!focused){wantedX+=u.x-prevSpan.x;wantedY+=u.y-prevSpan.y;clampPan();followPan()}
    }
    prevSpan=u;return
  }
@@ -2356,15 +2494,23 @@ function dragMove(ev){
  let stamp=performance.now(),dt=limit((stamp-dial.ts)*.001,.009,.1);
  let dx=x-dial.x,dy=y-dial.y;
  if(dial.panning&&!active&&!focused){
-   wantedX+=dx;wantedY+=dy;clampPan()
+   wantedX+=dx;wantedY+=dy;clampPan();followPan()
  }else{
    let da=dx*4.85/max(415,min(1480,W)),db=dy*2.35/max(460,H);
-   targetYaw+=da;targetIncl=limit(targetIncl+db,minTilt,maxTilt);
-   vx=mix(vx,da/dt,.49);vy=mix(vy,db/dt,.43)
+   if(mode===1){
+    // Use the latest pointer position on the next frame, without a trailing camera.
+    yaw=targetYaw=yaw+da;
+    inclination=targetIncl=limit(inclination+db,minTilt,maxTilt);
+   }else{
+    targetYaw+=da;targetIncl=limit(targetIncl+db,minTilt,maxTilt);
+    vx=mix(vx,da/dt,.49);vy=mix(vy,db/dt,.43)
+   }
  }
- dial.x=x;dial.y=y;dial.ts=stamp;redo=true
+ dial.x=x;dial.y=y;dial.ts=stamp;invalidate()
 }
 function dragEnd(ev){
+ if(mode===1&&tagged&&dial&&ev.type==='pointerup'&&pointerCache.size===1&&pointerCache.has(ev.pointerId)
+    &&(ev.clientX!==dial.x||ev.clientY!==dial.y))dragMove(ev);
  if(!pointerCache.delete(ev.pointerId))return;
  if(pointerCache.size){
   let [u]=pointerCache.values();
@@ -2375,7 +2521,7 @@ function dragEnd(ev){
  if(ev.type==='pointerup'){
    if(!tagged&&dial&&!dial.panning&&hypot(ev.clientX-dial.a,ev.clientY-dial.b)<(ev.pointerType==='touch'?8:5))engage(dial.hit);
 
-   else if(tagged&&dial&&performance.now()-dial.ts<85&&!calm&&!(mode===1&&paused)){
+   else if(tagged&&dial&&performance.now()-dial.ts<85&&!calm&&mode!==1){
      vx=limit(vx,-3.4,3.4)*.68;vy=limit(vy,-1.7,1.7)*.35
    }else vx=vy=0;
  }else vx=vy=0;
@@ -2388,12 +2534,12 @@ function listen(){
  cvs.oncontextmenu=e=>e.preventDefault();
  for(let b of modals)b.onclick=()=>setMode(+b.dataset.mode);
  $('motion').onclick=pause;$('reset').onclick=origin;
- $('level').onclick=()=>{wantedX=wantedY=0;targetZoom=homeZoom();redo=true};
+ $('level').onclick=()=>{wantedX=wantedY=0;targetZoom=homeZoom();invalidate()};
  $('more').onclick=()=>zoomAt(targetZoom*1.24);
  $('less').onclick=()=>zoomAt(targetZoom/1.24);
  setupScreen();
  window.addEventListener('blur',()=>{pointerCache.clear();gesture=false;dial=zoomNode=prevSpan=tipC=null;vx=vy=0;clearHover()});
- document.addEventListener('visibilitychange',()=>{lastFrame=nextSphereFrame=0;redo=true});
+ document.addEventListener('visibilitychange',()=>{lastFrame=nextSphereFrame=0;invalidate()});
  reduced.addEventListener?.('change',e=>{
   calm=e.matches;
   if(calm&&!paused)pause();
@@ -2421,20 +2567,26 @@ function listen(){
   else if(e.key==='ArrowUp')targetIncl=limit(targetIncl-.089,minTilt,maxTilt);
   else if(e.key==='?')openRoute('guide');
   else return;
-  e.preventDefault();redo=true;disappear();
+  e.preventDefault();invalidate();disappear();
  });
+}
+let sphereCanvas=false;
+function fitCanvas(){
+ sphereCanvas=mode===1;
+ const budget=sphereCanvas?1550000:touchMap?6500000:3700000;
+ const density=sphereCanvas?(touchMap||W<790?1.5:1.125):touchMap?3:W<790?2:1.55;
+ pix=max(sphereCanvas?.5:.85,min(window.devicePixelRatio||1,density,sqrt(budget/(W*H))));
+ for(let el of [cvs,bg]){
+  if(el.width!==round(W*pix))el.width=round(W*pix);
+  if(el.height!==round(H*pix))el.height=round(H*pix)
+ }
+ lastSky='';invalidate();
 }
 function resize(){
  const oldPitch=pitch(mode);
  let rect=stage.getBoundingClientRect();
  W=max(1,round(rect.width));H=max(1,round(rect.height));dimensions();measureTouch();
- const high=Math.sqrt((touchMap?6500000:3700000)/(W*H));
- pix=max(.85,min(window.devicePixelRatio||1,touchMap?3:W<790?2:1.55,high));
- for(let el of [cvs,bg]){
-  if(el.width!==round(W*pix))el.width=round(W*pix);
-  if(el.height!==round(H*pix))el.height=round(H*pix)
- }
- lastSky='';redo=true;
+ fitCanvas();
  if(!didSetup){zoom=targetZoom=homeZoom();inclination=targetIncl=pitch(mode);updateButtons();didSetup=true}
  else{clampPan();if(!gesture&&!focused&&mode===0&&abs(targetIncl-oldPitch)<.001)targetIncl=pitch(mode)}
 }
@@ -2446,23 +2598,28 @@ function updateButtons(){
  $('more').disabled=targetZoom>=zoomMax()-.001
 }
 function loop(ms){
+ const still=paused||route||gesture||hover;
+ // Stop scheduling frames once a still sphere has settled. The next input wakes it.
+ if(document.hidden||(mode===1&&still&&!fading&&!redo&&moving<.0005&&!trav)){
+  sleeping=true;lastFrame=0;return
+ }
  requestAnimationFrame(loop);
- if(!canRun||document.hidden)return;
+ if(!canRun)return;
  let er=lastFrame?(ms-lastFrame)*.001:.017;
  if(mode===1){
   // Keep a fixed 50 ms cadence even when the display rate is not a multiple of 20.
   if(ms+.25<nextSphereFrame)return;
-  if(!nextSphereFrame||ms-nextSphereFrame>=sphereFrameMs)nextSphereFrame=ms;
+  if(!nextSphereFrame||ms-nextSphereFrame>=sphereFrameMs*.8)nextSphereFrame=ms;
   nextSphereFrame+=sphereFrameMs;
  }else if(lastFrame&&er<.031&&!gesture&&!redo&&moving<.0005&&!trav)return;
  let dt=limit(er,.001,.076);lastFrame=ms;
- if(!gesture&&(abs(vx)+abs(vy))>.007){
-  targetYaw+=vx*dt;targetIncl=limit(targetIncl+vy*dt,minTilt,maxTilt);vx*=exp(-5.3*dt);vy*=exp(-9*dt);redo=true;
+ if(mode!==1&&!gesture&&(abs(vx)+abs(vy))>.007){
+  targetYaw+=vx*dt;targetIncl=limit(targetIncl+vy*dt,minTilt,maxTilt);vx*=exp(-5.3*dt);vy*=exp(-9*dt);invalidate();
  }
  if(paused&&!fading&&!redo&&moving<.0005&&!trav)return;
  played+=trav?min(er,.18):dt;
  if(!paused)anim+=dt;
- rotateSphere(limit(er,0,.2));
+ rotateSphere();
  let a=calm?1:1-exp(-dt*(gesture?29:9.1)),f=calm?1:1-exp(-dt*7.7);
  moving=0;
  function step(value,target,rate=a,eps=.00046){
