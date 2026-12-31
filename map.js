@@ -1945,6 +1945,14 @@ function showAllQuestions(){
  showGroup();setStable(null);$('readerSearch').focus({preventScroll:true});invalidate();
 }
 copy.addEventListener('click',e=>{
+ // Same-fragment navigation does not fire hashchange.
+ const link=e.target.closest('.kv-links a[href^="#CR-"]');
+ if(link&&link.hash===location.hash&&!e.defaultPrevented&&e.button===0&&
+    !e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+  e.preventDefault();
+  followHash();
+  return;
+ }
  const but=e.target.closest('button');
  if(!but)return;
  if(but.hasAttribute('data-copy')){copyAddress(but);return}
