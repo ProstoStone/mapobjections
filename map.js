@@ -82,6 +82,7 @@ function poly(points,fill,alpha,strokeCol=null,wd=.8){
 }
 function textLabel(str,x,y,fs,color,opacity=1,space=0,weight=700,align='center',mono=false){
  if(opacity<.02)return;
+ if(touchMap){x=round(x*pix)/pix;y=round(y*pix)/pix}
  c.font=weight+' '+fs+'px '+(mono?'monospace':'Orbit, Arial, sans-serif');c.textBaseline='middle';c.textAlign=align;
  c.lineJoin='round';c.lineWidth=3.5;c.strokeStyle='rgba(2,7,15,.55)';c.globalAlpha=unit(opacity);
  c.fillStyle=color;
@@ -318,12 +319,12 @@ function planetMesh(rad,id,angle,raw){
  return {z,u,row}
 }
 function shadePlanet(p,r,o,center){
- let rad=limit(round(r*pix*1.09),13,175),id=o.i;
+ let rad=limit(round(r*pix*1.09),13,touchMap?224:175),id=o.i;
  let img=buffers.get(id);
  const cached=mode===1;
  if(cached){
   // Reuse each raster across changes in perspective and small changes in zoom.
-  const bound=active===o?152:96;
+  const bound=touchMap?(active===o?224:160):(active===o?152:96);
   rad=min(rad,bound);
   if(img?.mesh&&img.r<=bound&&img.r>=rad*.92&&img.r<=rad*1.65)rad=img.r;
   else rad=min(bound,Math.ceil(rad*1.1/8)*8)
@@ -651,7 +652,7 @@ function rockMip(r){
     ct.imageSmoothingQuality='high';ct.drawImage(mips[s*2],0,0,4*s,2*s);mips[s]=el;
    }
  }
- while(w>2&&w>r*pix*2.9)w/=2;
+ while(w>2&&w>r*pix*(touchMap?4:2.9))w/=2;
  return w
 }
 function rubble(p,r,x,y,i,al,light=0){
@@ -2518,8 +2519,8 @@ function listen(){
 let sphereCanvas=false;
 function fitCanvas(){
  sphereCanvas=mode===1;
- const budget=sphereCanvas?1550000:touchMap?6500000:3700000;
- const density=sphereCanvas?(touchMap||W<790?1.5:1.125):touchMap?3:W<790?2:1.55;
+ const budget=sphereCanvas?(touchMap?3100000:1550000):touchMap?6500000:3700000;
+ const density=sphereCanvas?(touchMap?3:W<790?1.5:1.125):touchMap?3:W<790?2:1.55;
  pix=max(sphereCanvas?.5:.85,min(window.devicePixelRatio||1,density,sqrt(budget/(W*H))));
  for(let el of [cvs,bg]){
   if(el.width!==round(W*pix))el.width=round(W*pix);
@@ -2607,9 +2608,14 @@ function flightArt(){
    pic:sprite(672,x=>planet({x,y:x,z:0},148,o,{x:x+435,y:x-140,z:48}))
   }));
   const marks=NODES.map(o=>({pos:plane(o.id,o.a,o.r,0,true),name:Th[o.i]}));
-  const station={pos:plane(MF.id,MF.a,MF.r,0,true),pic:stationArtwork(false)[0],name:tr('МФ','MPh')};
-  const enemy=sprite(288,x=>paintCraft(x,x,255,[0,.58,-.81],[1,0,0],[0,-.81,-.58],{id:1}));
-  return {planets,marks,station,enemy,sun:tex.sun,rocks:tex.rocks,sky:tex.sky,portrait:tex.portrait}
+  const stationLevels=stationArtwork(false);
+  const station={pos:plane(MF.id,MF.a,MF.r,0,true),pic:stationLevels[0],levels:stationLevels,name:tr('МФ','MPh')};
+  // Use the same ten shock fronts on the map and in the cockpit.
+  function blast(ctx,x,y,t,fx){
+   const original=c;
+   try{c=ctx;shock({x,y},t,fx)}finally{c=original}
+  }
+  return {planets,marks,station,blast,sun:tex.sun,rocks:tex.rocks,sky:tex.sky}
  }finally{
   [c,W,H,pix,mode,holo,yaw,hover,buffers]=saved;
  }
