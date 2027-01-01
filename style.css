@@ -621,6 +621,14 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
  background:#07362ff2;color:#dcfff1;font-weight:600;white-space:nowrap;box-shadow:0 0 23px #45fcb533
 }
 .fc-rescue kbd{border:1px solid #8fffd0;border-radius:5px;padding:0 6px;font:600 14px/21px var(--mono)}
+#cockpit:not(.fc-touch) .fc-rescue{
+ padding:10px 24px;min-height:60px;gap:14px;border-radius:12px;
+ font-size:clamp(15px,1.6vw,22px);box-shadow:0 0 0 4px #73ffc42a,0 0 28px #45fcb544
+}
+#cockpit:not(.fc-touch) .fc-rescue kbd{
+ order:-1;min-width:37px;padding:2px 6px;background:#a5ffdb;color:#082a22;
+ text-align:center;font-size:23px;line-height:30px
+}
 .fc-touch .fc-rescue kbd,.fc-dying .fc-rescue{display:none}
 .fc-rescue:before{content:'SOS';color:#73ffc4;font:600 14px var(--mono)}
 .fc-rescue:active{background:#166656}

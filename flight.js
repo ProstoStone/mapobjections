@@ -24,7 +24,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  action('right',tr('Рывок вправо','Dodge right'),'M11 5l7 7-7 7M5 5l7 7-7 7')+'</div>'+action('trigger',tr('Огонь','Fire'),'M12 2v6m0 8v6M2 12h6m8 0h6M12 4a8 8 0 1 1 0 16 8 8 0 1 1 0-16M11.4 12a.6.6 0 1 0 1.2 0 .6.6 0 1 0-1.2 0')+
  '<div class="fc-aux">'+action('guard',tr('Щит','Shield'),'M12 2 3.5 5v6c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5Z M12 6v11')+
  action('pulse',tr('Суперпушка','Super cannon'),'M14 2 4 14h7l-1 8 10-13h-7Z')+action('jump',tr('Гиперскачок','Hyperjump'),'m4 19 8-7 8 7M4 11l8-7 8 7')+'</div>'+
- `<button class="fc-rescue" type="button" hidden><kbd>E</kbd>${tr('Взять под защиту','Protect ally')}</button>
+ `<button class="fc-rescue" type="button" hidden><kbd>E</kbd><span>${tr('Взять под защиту','Protect ally')}</span></button>
  <div class="fc-sheet" hidden>
   <div class="fc-card">
    <div class="fc-heading">
@@ -60,7 +60,9 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  let state='off',frame=0,last=0,time,score,kills,hp,flash,immune,recoil,bank,bob,delay,spawn,danger,raid;
  let pos,forward,right,up,eye,rocks,bolts,flashes,sparks,popups,dust,beam,drawList,land,deck;
  let joy=[0,0],joyId=null,shotId=null,mouse=null,mouseFire=false,best=0,queued=false;
- let yawRate=0,pitchRate=0;
+ let yawRate=0,pitchRate=0,mouseDX=0,mouseDY=0;
+ let mouseMode='idle',lockTimeout=0;
+ const mouseSensitivity=.0028;
  const held=new Set(),pressed=new Map();
  const guardTime=3,guardRecharge=12,dodgeTime=.26,dodgeCooldown=.82;
  const magnetRadius=38,rewardPause=1,rapidDuration=5,maxEnergy=200;
@@ -437,8 +439,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   state='ready';sheet.scrollTop=0;sheet.hidden=guide.hidden=true;bar.hidden=aux.hidden=false;
   recorded=starting=false;intro=reduced?0:1;
   guide.innerHTML=touch?tr('<strong>Джойстик</strong> слева · <strong>Огонь</strong> справа','<strong>Steer</strong> on the left · <strong>Fire</strong> on the right'):
-   tr('<strong>В круге</strong> прицел　 <strong>За кругом</strong> поворот　 <strong>ЛКМ</strong> огонь　 <strong>A / D</strong> манёвр　 <strong>P</strong> помощь',
-      '<strong>Inside</strong> aim　 <strong>Outside</strong> steer　 <strong>LMB</strong> fire　 <strong>A / D</strong> maneuver　 <strong>P</strong> help');
+   tr('<strong>Мышь</strong> поворот　 <strong>ЛКМ</strong> огонь　 <strong>A / D</strong> манёвр　 <strong>P</strong> помощь',
+      '<strong>Mouse</strong> steer　 <strong>LMB</strong> fire　 <strong>A / D</strong> maneuver　 <strong>P</strong> help');
   document.documentElement.classList.add('fc-launch');
   dialog.classList.toggle('fc-intro',!!intro);hud();canvas.focus({preventScroll:true});resize();unlock();
   if(!intro){guide.hidden=false;return}
@@ -499,7 +501,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const stickIcon='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>';
   const steering=touch?
    row(stickIcon,'Задавайте курс левым джойстиком. Чем дальше от центра, тем круче поворот.','Steer with the left stick. Push farther from the center to turn faster.'):
-   row(key(tr('Мышь','Mouse')),'Внутри круга двигайте прицел, сохраняя курс. Выведите мышь за круг для поворота.','Aim inside the circle to fly straight. Move beyond its edge to turn.');
+   row(key(tr('Мышь','Mouse')),'Двигайте мышь для поворота. Курс сохраняется, когда мышь стоит. Esc освобождает курсор и ставит игру на паузу. Если захват недоступен, поворачивайте курсором за пределами малого круга.','Move the mouse to turn. Stop moving to hold course. Esc releases the cursor and pauses. If pointer capture is unavailable, steer with the cursor outside the small ring.');
   const rule=(ru,en)=>'<li>'+tr(ru,en)+'</li>';
   body.insertAdjacentHTML('afterbegin','<section><h3>'+tabs[0].textContent+'</h3><dl>'+steering+
    row(touch?icon('faster')+icon('slower'):key('W')+key('S'),'Удерживайте для форсажа или полной остановки','Hold to boost or come to a full stop')+
@@ -522,7 +524,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  }
  function menu(dead=false){
   if(state!=='run'&&state!=='ready'&&!(dead&&state==='dying'))return;
-  cancelAnimationFrame(frame);clearInput();save(dead);
+  cancelAnimationFrame(frame);releaseMouse();clearInput();save(dead);
   if(intro){intro=0;render()}dialog.classList.remove('fc-intro');
   state=dead?'dead':'paused';guide.hidden=bar.hidden=aux.hidden=true;mix();audio?.suspend().catch(()=>{});
   if(!q('.fc-manual section'))setupMenu();
@@ -550,10 +552,12 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  function resume(){
   if(state==='dead')reset();
   else if(state==='paused'){sheet.hidden=true;bar.hidden=aux.hidden=false;state='ready';unlock();begin()}
+  else return;
+  captureMouse()
  }
  function exitFlight(){
   if(state==='off')return;
-  save(true);cancelAnimationFrame(frame);clearInput();state='off';mix();audio?.suspend().catch(()=>{});dialog.close();
+  save(true);cancelAnimationFrame(frame);releaseMouse();clearInput();state='off';mix();audio?.suspend().catch(()=>{});dialog.close();
   document.documentElement.classList.remove('fc-launch');dialog.classList.remove('fc-intro','fc-dying');
   onFlight(false);launch.focus({preventScroll:true});canvas.width=canvas.height=sky.width=sky.height=1
  }
@@ -565,13 +569,13 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    c=canvas.getContext('2d');art=flightArt();
    worlds=[{pos:[0,0,0],radius:53,sun:true},...art.planets,...art.marks.map(o=>({...o,radius:6,mark:true})),{...art.station,radius:31,station:true}];
   }
-  dialog.showModal();onFlight(true);reset()
+  dialog.showModal();onFlight(true);reset();captureMouse()
  };
  q('.fc-exit').onclick=q('.fc-quit').onclick=exitFlight;
  q('.fc-pause').onclick=()=>menu();q('.fc-next').onclick=resume;
  dialog.oncancel=e=>{
   e.preventDefault();
-  if(state==='paused')resume();
+  if(state==='paused'&&mouseMode!=='ignore-escape')resume();
   else if(state==='run'||state==='ready')menu();
   else if(state==='dead')exitFlight()
  };
@@ -588,9 +592,46 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  dialog.addEventListener('touchend',e=>{
   if(e.cancelable&&!e.target.closest('.fc-sheet,.fc-tools'))e.preventDefault()
  },{passive:false});
+ function fallbackMouse(){
+  if(mouseMode!=='pending')return;
+  clearTimeout(lockTimeout);
+  mouseMode='fallback';
+  notice(tr('Малый круг · За границей поворот','Small ring · Move outside to turn'),cyan,4)
+ }
+ function captureMouse(){
+  if(touch||mouseMode==='locked'||mouseMode==='pending')return;
+  mouseMode='pending';mouse=null;
+  try{
+   if(!canvas.requestPointerLock){fallbackMouse();return}
+   // Older browsers return void and report the result via the document events.
+   lockTimeout=setTimeout(fallbackMouse,1500);
+   canvas.requestPointerLock()?.catch(fallbackMouse)
+  }catch{fallbackMouse()}
+ }
+ function releaseMouse(){
+  clearTimeout(lockTimeout);
+  mouseMode='idle';
+  if(document.pointerLockElement===canvas)document.exitPointerLock();
+ }
+ document.addEventListener('pointerlockerror',fallbackMouse);
+ document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===canvas){
+   if(!active()||!['pending','fallback'].includes(mouseMode)){
+    document.exitPointerLock();return
+   }
+   clearTimeout(lockTimeout);
+   mouseMode='locked';mouse=null;mouseDX=mouseDY=0;
+   canvas.focus({preventScroll:true});
+  }else if(mouseMode==='locked'){
+   menu();
+   // Some browsers can also emit a dialog cancel for the same Escape.
+   mouseMode='ignore-escape';
+   setTimeout(()=>{if(mouseMode==='ignore-escape')mouseMode='idle'},250)
+  }
+ });
  function clearInput(){
   held.clear();pressed.clear();joyId=shotId=mouse=null;joy=[0,0];
-  queued=mouseFire=false;yawRate=pitchRate=0;stick.firstChild.style.transform='';
+  queued=mouseFire=false;yawRate=pitchRate=mouseDX=mouseDY=0;stick.firstChild.style.transform='';
   for(const el of nav.querySelectorAll('button'))el.classList.remove('pressed')
  }
  function active(){
@@ -661,12 +702,14 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  // and pen events out of this path, including synthetic mouse events on taps.
  canvas.onpointermove=e=>{
   if(e.pointerType!=='mouse'||!active())return;
-  mouse=[e.clientX,e.clientY];
+  if(mouseMode==='locked'){
+   if(!intro&&!warp){mouseDX+=e.movementX;mouseDY+=e.movementY}
+  }else if(mouseMode==='fallback'||touch)mouse=[e.clientX,e.clientY];
   if(!(e.buttons&1))mouseFire=false;
   if(state==='ready'&&!intro)begin()
  };
  canvas.onpointerleave=e=>{
-  if(e.pointerType==='mouse'){mouse=null;mouseFire=false}
+  if(e.pointerType==='mouse'&&mouseMode!=='locked'){mouse=null;mouseFire=false}
  };
  // Mousedown also fires for a second button during a continuous burst.
  canvas.onmousedown=e=>{
@@ -674,7 +717,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   e.preventDefault();
   if(e.button===2){special(pulse);return}
   if(e.button!==0)return;
-  mouse=[e.clientX,e.clientY];mouseFire=queued=true;begin()
+  if(mouseMode==='fallback'||touch)mouse=[e.clientX,e.clientY];
+  mouseFire=queued=true;begin()
  };
  window.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});
  // Suppress compatibility mouse events from a tap on the viewing area.
@@ -904,7 +948,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  }
  // A mouse can aim inside the ring without steering. The gun stops at
  // its edge. Touch pilots steer the original center-mounted sight.
- const aimRadius=()=>clamp(F*.11,36,82);
+ const aimRadius=()=>clamp(F*.11,36,82)/3;
  function sight(){
   if(!mouse)return [cx,cy];
   const dx=mouse[0]-cx,dy=mouse[1]-cy,k=min(1,aimRadius()/(hypot(dx,dy)||1));
@@ -1015,7 +1059,10 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const ease=1-exp(-dt*32);
   yawRate=warp||!yaw?0:touch&&!mouse&&!side?yaw:yawRate+(yaw-yawRate)*ease;
   pitchRate=warp||!pitch?0:touch&&!mouse?pitch:pitchRate+(pitch-pitchRate)*ease;
-  const horizontal=yawRate*dt,vertical=-pitchRate*dt;
+  // Consume each mouse movement once. Holding the mouse still adds zero rotation.
+  const horizontal=yawRate*dt+mouseDX*mouseSensitivity;
+  const vertical=-pitchRate*dt-mouseDY*mouseSensitivity;
+  mouseDX=mouseDY=0;
   const f=add(mul(forward,cos(horizontal)),right,sin(horizontal));
   right=unit(add(mul(right,cos(horizontal)),forward,-sin(horizontal)));
   forward=unit(add(mul(f,cos(vertical)),up,sin(vertical)));
@@ -1290,7 +1337,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  // Ship loss is drawn in camera space: expanding plasma, two shock fronts,
  // incandescent particles and larger spinning fragments of the hull.
  function lost(){
-  clearInput();state='dying';dialog.classList.add('fc-dying');
+  releaseMouse();clearInput();state='dying';dialog.classList.add('fc-dying');
   bar.hidden=aux.hidden=guide.hidden=true;flashes=[];sparks=[];beam=superBeam=null;
   const at=performance.now(),pieces=Array.from({length:touch?89:148},(_,i)=>{
    const angle=rand(0,TAU),v=rand(.45,2.3),plate=i%7===0;
@@ -1772,19 +1819,29 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    line(x,cy,x-side*6,cy-7,tint,2.5);line(x,cy,x-side*6,cy+7,tint,2.5)
   }
  }
+ function hologram(x,y,r,color,opacity){
+  c.save();
+  c.globalAlpha=opacity;
+  c.fillStyle=color+'0c';
+  c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+  circle(x,y,r,color+'55',1);
+  circle(x,y,r-5,color+'37',1);
+  for(let i=0;i<4;i++){
+   const a=i*PI/2+PI/4;
+   const C=cos(a),S=sin(a);
+   circle(x,y,r+3,color,2,a-.19,a+.19);
+   line(x+C*(r+3),y+S*(r+3),x+C*(r+9),y+S*(r+9),color,1.5)
+  }
+  c.restore()
+ }
  function display(){
   const target=pick(),tint=target?(friendly(target)?red:gold):cyan;
   for(const a of drawList)if(a.o.health)targetMark(a,target);
   const [ax,ay]=sight();
-  if(!touch||mouse){
-   const radius=aimRadius(),turning=mouse&&hypot(mouse[0]-cx,mouse[1]-cy)>radius;
-   circle(cx,cy,radius,turning?'#8fe6ff99':'#8fe6ff59',1.25);
-   circle(cx,cy,2,cyan,1.4);
-   if(turning){
-    const dx=(ax-cx)/radius,dy=(ay-cy)/radius;
-    const end=min(hypot(mouse[0]-cx,mouse[1]-cy)-6,radius+65);
-    if(end>radius+24)line(ax+dx*24,ay+dy*24,cx+dx*end,cy+dy*end,'#9ae6ff91',1.4)
-   }
+  if(mouseMode==='fallback'){
+   const r=aimRadius(),turning=mouse&&hypot(mouse[0]-cx,mouse[1]-cy)>r;
+   hologram(cx,cy,r,cyan,turning?1:.6);
+   circle(cx,cy,1.4,cyan,1)
   }
   if(touch&&!mouse&&target&&!friendly(target))circle(target.x,target.y,3,gold,2);
   circle(ax,ay,1.7,tint,1.6);
@@ -1812,8 +1869,14 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }
    const p=project((boss||sos).p);
    if(sos&&p.z>8&&p.x>20&&p.x<w-20&&p.y>40&&p.y<h-40){
-    const r=p.k*sos.r+7;
-    if(sos.active){
+    const r=touch?p.k*sos.r+7:clamp(p.k*sos.r+7,17,85);
+    if(!touch){
+     const underFire=sos.active&&sos.immune>.4;
+     const color=shield&&sos.active?cyan:underFire?red:mint;
+     hologram(p.x,p.y,r,color,linking||shield?1:.73);
+     if(sos.active)circle(p.x,p.y,r+6,mint,2,-PI/2,-PI/2+TAU*sos.progress/repairTime);
+     else label(linking?tr('E · НАЖМИТЕ','E · PRESS'):'SOS',p.x,p.y-r-15,mint,linking?15:12)
+    }else if(sos.active){
      const underFire=sos.immune>.4;
      circle(p.x,p.y,r,shield?cyan:underFire?red:'#73ffc450',shield||underFire?2:1);
      circle(p.x,p.y,r,mint,2,-PI/2,-PI/2+TAU*sos.progress/repairTime)
@@ -1826,7 +1889,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     poly(boss?red:mint,-6,-6,7,0,-6,6);c.restore()
    }
   }
-  const messageY=top+(linking?53:boss||sos?37:7);
+  const messageY=top+(linking?(touch?53:68):boss||sos?37:7);
   if(heat>0||warning){
    const y=messageY;
    const amount=warning?1:heat;
