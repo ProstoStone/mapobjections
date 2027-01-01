@@ -58,9 +58,12 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  let recent,art,worlds,ratio,w,h,F,cx,cy,shipY,shipW,shade,damageShade;
  let state='off',frame=0,last=0,time,score,kills,hp,flash,immune,recoil,bank,bob,delay,spawn,danger,raid;
  let pos,forward,right,up,eye,rocks,bolts,flashes,sparks,popups,dust,beam,drawList,land,deck;
- let joy=[0,0],joyId=null,shotId=null,mouse=null,best=0,queued=false;
+ let joy=[0,0],joyId=null,shotId=null,mouse=null,mouseFire=false,best=0,queued=false;
+ let yawRate=0,pitchRate=0;
  const held=new Set(),pressed=new Map();
  const guardTime=3,guardRecharge=12,dodgeTime=.26,dodgeCooldown=.82;
+ const magnetRadius=38,rewardPause=1,rapidDuration=5,maxEnergy=200;
+ let rapid;
  let shield,shieldReady,shieldHit,dash,dashAxis,dashSide,dashReady,nearMiss,heatZone,armorDue;
  let thermalAlarm,energy,armor,boost,warp,warpLength,heat,loot,lootAt,superDelay,superBeam,news,death,warning;
  let departure,shownVitals,changeAt,density,bossAt,chain,boss,wins,heavyAt,sos,sosAt,saved,pace;
@@ -90,8 +93,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    list.append(li)
   }
  }
- // Short synthesized effects. One mixer and a single distance-controlled engine.
- let audio,bus,noise,engine,drone,pan,sound=true;
+ // Short synthesized effects, nearby enemy engines and the pilot's thrusters.
+ let audio,bus,noise,engine,drone,pan,thrustGain,thrustFilter,sound=true;
  const soundKey='objection-flight.sound';
  try{sound=localStorage.getItem(soundKey)!=='off'}catch{}
  function soundIcon(){
@@ -101,18 +104,29 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  function mix(){
   if(!audio)return;
   bus.gain.setTargetAtTime(sound&&(state==='ready'||state==='run')?.64:0,audio.currentTime,.018);
-  engine.gain.setTargetAtTime(0,audio.currentTime,.045)
+  engine.gain.setTargetAtTime(0,audio.currentTime,.045);
+  thrustGain.gain.setTargetAtTime(0,audio.currentTime,.045)
  }
  function unlock(){
   if(!sound)return;
   try{
    if(!audio){
     audio=new (window.AudioContext||window.webkitAudioContext)();
-    bus=audio.createGain();bus.connect(audio.createDynamicsCompressor()).connect(audio.destination);
-    // Leave room to start each noise layer at a different point in the buffer.
-    noise=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate);
-    const samples=noise.getChannelData(0);
-    for(let i=0;i<samples.length;i++)samples[i]=rand(-1,1);
+    // Reserve headroom when a super shot sets off several blasts on one side.
+    const master=audio.createGain();master.gain.value=.75;
+    bus=audio.createGain();bus.connect(audio.createDynamicsCompressor()).connect(master).connect(audio.destination);
+    // Independent channels spread the debris around the pressure front.
+    // Start each layer at a random offset, reusing this buffer for all effects.
+    noise=audio.createBuffer(2,audio.sampleRate*4,audio.sampleRate);
+    for(let ch=0;ch<2;ch++){
+     const samples=noise.getChannelData(ch);
+     for(let i=0;i<samples.length;i++)samples[i]=rand(-1,1)
+    }
+    const thruster=audio.createBufferSource();
+    thruster.buffer=noise;thruster.loop=true;
+    thrustFilter=audio.createBiquadFilter();thrustFilter.frequency.value=165;
+    thrustGain=audio.createGain();thrustGain.gain.value=0;
+    thruster.connect(thrustFilter).connect(thrustGain).connect(bus);thruster.start();
     engine=audio.createGain();engine.gain.value=0;
     const filter=audio.createBiquadFilter();filter.frequency.value=230;
     drone=audio.createOscillator();drone.type='sawtooth';drone.connect(filter).connect(engine);
@@ -124,14 +138,17 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   }catch{sound=false;soundIcon()}
  }
  function hum(){
-  if(!audio||!sound)return;
+  if(!audio||!sound||!hp)return;
+  const t=audio.currentTime,throttle=warp?0:clamp(pace/(maxThrust*speed),0,1);
+  // Follow actual acceleration and braking, including the coast to a stop.
+  thrustGain.gain.setTargetAtTime(.11*throttle,t,.13);
+  thrustFilter.frequency.setTargetAtTime(115+throttle**2*(555+31*sin(time*1.8)),t,.15);
   let d=420,nearest;
   for(const o of rocks)if(o.enemy){
    const dist=len(sub(pos,o.p));
    if(dist<d){d=dist;nearest=o}
   }
-  const t=audio.currentTime;
-  engine.gain.setTargetAtTime((1-d/420)**2*.11,t,.12);
+  engine.gain.setTargetAtTime((1-d/420)**2*.084,t,.12);
   if(!nearest)return;
   drone.frequency.setTargetAtTime((nearest.boss?40:72)+(290-d)*.085+sin(time*6)*3,t,.06);
   pan?.pan.setTargetAtTime(clamp(dot(sub(nearest.p,pos),right)/max(1,d),-1,1),t,.12)
@@ -155,7 +172,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }else dest.pan.value=end
   }
   function tone(type,start,end,duration,volume,offset=0,attack=.006,q=.7){
-   const at=now+offset,g=audio.createGain(),hiss=type==='noise'||type==='band';
+   const at=now+offset,g=audio.createGain(),wave=type==='wave',hiss=wave||type==='noise'||type==='band';
    const src=hiss?audio.createBufferSource():audio.createOscillator();
    let out=src;
    if(hiss){
@@ -164,6 +181,14 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }else src.type=type;
    out.frequency.setValueAtTime(start,at);out.frequency.exponentialRampToValueAtTime(end,at+duration);
    g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(volume,at+attack);
+   if(wave){
+    // A pressure wave sustains its weight long after the crack. A second,
+    // uneven swell keeps the tail moving as the higher frequencies recede.
+    g.gain.linearRampToValueAtTime(volume*.69,at+duration*.09);
+    g.gain.exponentialRampToValueAtTime(volume*.34,at+duration*.21);
+    g.gain.linearRampToValueAtTime(volume*rand(.39,.58),at+duration*rand(.25,.33));
+    g.gain.exponentialRampToValueAtTime(volume*.07,at+duration*.68)
+   }
    g.gain.exponentialRampToValueAtTime(.0001,at+duration);
    out.connect(g).connect(dest);
    if(hiss)src.start(at,rand(0,noise.duration-duration-.02));else src.start(at);
@@ -172,42 +197,60 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   // A single filtered source makes the irregular fractures and flying fragments.
   function shards(count,span,level,offset=0){
    const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),g=audio.createGain();
-   src.buffer=noise;filter.type='bandpass';filter.Q.value=1.7;g.gain.value=.0001;
+   src.buffer=noise;filter.type='bandpass';filter.Q.value=1.05;g.gain.value=.0001;
    src.connect(filter).connect(g).connect(dest);
-   const step=span/count;
    for(let i=0;i<count;i++){
-    const at=now+offset+step*(i+rand(0,.42)),f=rand(850,6400);
-    filter.frequency.setValueAtTime(f,at);filter.frequency.exponentialRampToValueAtTime(f*.4,at+step*.53);
-    g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(level*(1-i/count)*rand(.52,1),at+.001);
-    g.gain.exponentialRampToValueAtTime(.0001,at+step*.53)
+    // Early fragments arrive in clusters. The last few fall away slowly.
+    const t=i/count,step=span*(.48+1.04*t)/count;
+    const at=now+offset+span*t*(.48+.52*t)+step*rand(0,.46);
+    const f=rand(740,5700),end=at+step*rand(.31,.53);
+    filter.frequency.setValueAtTime(f,at);filter.frequency.exponentialRampToValueAtTime(f*.4,end);
+    g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(level*(1-t*t)*rand(.36,1),at+.001);
+    g.gain.exponentialRampToValueAtTime(.0001,end)
    }
    src.start(now+offset,rand(0,noise.duration-span));src.stop(now+offset+span)
   }
   switch(id){
-   case 'fire':tone('triangle',rand(920,1090),84,.17,.11);tone('noise',5800,440,.09,.086);tone('sine',176,55,.13,.13);break;
-   case 'pulse':tone('sawtooth',150,1750,.16,.082);tone('noise',12000,75,1.2,.42,.04);tone('sine',520,26,1.3,.33,.045);tone('triangle',1350,49,.81,.12,.09);break;
-   case 'hit':tone('noise',3700,160,.15,.16);tone('triangle',320,66,.12,.085);break;
-   case 'rock': // Dry fracture, falling grit. No pitched drum transient.
-    tone('band',rand(1900,3600),460,.19,.53,0,.002);
-    tone('noise',rand(670,1100),135,rand(.51,.78),1.08,.008,.017);
-    shards(12,.44,.48,.016);break;
+   case 'fire':
+    tone('triangle',rand(940,1220),rand(280,420),.135,.094);
+    tone('band',rand(2700,4600),300,.17,.27,0,.003);
+    tone('noise',850,310,.16,.42,.006);break;
+   case 'pulse':
+    tone('sawtooth',150,1750,.16,.07);
+    tone('wave',3800,290,.57,.42,.037,.006);
+    tone('wave',260,58,1.01,1.52,.045,.02);
+    tone('triangle',1350,220,.71,.12,.09);break;
+   case 'hit':
+    tone('band',rand(1900,5100),760,.18,.32,0,.002);
+    shards(4,.13,.27,.012);break;
+   case 'rock':{
+    const size=rand(.86,1.12);
+    // Fracture, broad shock front, rolling low end and a cloud of debris.
+    // No pitched oscillator in the impact or the detonation.
+    tone('noise',rand(5800,9500),710,.31,.52,0,.003);
+    tone('wave',rand(1700,2650),285,.88*size,.59,.006,.014);
+    tone('wave',315/size,78,1.77*size,1.81,.019,.036);
+    tone('band',2100,450,1.38,.26,.055,.11);
+    shards(31,1.28*size,.46,.046);break
+   }
    case 'comet':
-    tone('noise',3200,180,.41,.62,0,.003);
-    tone('noise',360,55,1.58,2.11,.02,.048);
-    tone('band',480,4700,1.14,.52,.07,.19,1.25);
-    shards(19,.95,.52,.056);break;
+    tone('noise',5200,290,.44,.59,0,.003);
+    tone('wave',1020,150,1.24,.86,.009,.023);
+    tone('wave',260,56,2.32,2.55,.02,.048);
+    tone('band',590,5400,1.84,.63,.1,.24,1.25);
+    shards(37,1.64,.52,.08);break;
    case 'ship':
-    tone('noise',6500,160,.48,.51);
-    tone('noise',510,84,.9,1.58,.012,.026);
-    tone('sawtooth',rand(660,850),58,.49,.079,.019);
-    tone('band',2400,145,.51,.56,.144);
-    shards(8,.57,.38,.112);break;
+    tone('noise',6500,160,.48,.54);
+    tone('wave',510,84,1.16,1.44,.012,.026);
+    tone('sawtooth',rand(660,850),58,.49,.061,.019);
+    tone('wave',2300,145,.62,.47,rand(.11,.18),.007);
+    shards(17,.91,.38,.112);break;
    case 'injury':{ // Short metallic cabin impact.
     const f=rand(185,216);
     tone('noise',7100,440,.145,.63,0,.002);
     tone('band',380,130,.39,1.45,.005);
-    tone('triangle',f,f*.83,.38,.14,.003,.002);
-    tone('sine',f*3.73,f*3.52,.27,.065,.004,.002);
+    tone('band',f*1.1,f,.42,1.32,.003,.002,1.7);
+    tone('band',f*4.82,f*4.41,.27,.51,.004,.002,6.6);
     shards(6,.24,.32,.04);break
    }
    case 'sun':
@@ -216,21 +259,23 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     shards(17,.44,.13,.035);break;
    case 'death':
     engine.gain.setTargetAtTime(0,now,.025);
-    tone('noise',8900,160,.49,.82,0,.002);
-    tone('noise',660,63,1.34,2.6,.014,.027);
-    tone('triangle',155,25,1.37,.29,.022,.023);
+    thrustGain.gain.setTargetAtTime(0,now,.025);
+    tone('noise',8900,160,.49,.73,0,.002);
+    tone('wave',660,63,1.34,1.79,.014,.027);
+    tone('triangle',155,25,1.37,.19,.022,.023);
     tone('band',1900,82,1.15,.69,.13,.048);
     shards(21,1.08,.72,.085);
-    tone('noise',205,40,1.67,1.8,.33,.1);
-    tone('sine',1670,1430,1.47,.03,.55,.14);break;
+    tone('wave',205,40,1.67,1.95,.33,.1);
+    tone('sine',1670,1430,1.47,.022,.55,.14);break;
    case 'boss':
     for(const t of [0,.14,.33,.58]){
      tone('noise',rand(2100,5400),195,.58,.53,t,.004);
      tone('noise',rand(260,510),49,1.4,1.86,t+.018,.033)
     }
-    tone('sawtooth',270,30,1.68,.14,.06,.25);
-    tone('noise',143,35,2.16,3.4,.58,.09);
-    shards(28,1.47,.57,.36);break;
+    tone('sawtooth',270,30,1.68,.11,.06,.25);
+    tone('wave',880,112,1.74,.81,.46,.046);
+    tone('wave',174,37,2.34,2.95,.58,.09);
+    shards(38,1.77,.57,.36);break;
    case 'shield':
     tone('band',230,2400,.63,.41,0,.12);
     tone('sine',135,880,.51,.15,0,.085);
@@ -375,9 +420,9 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   time=score=kills=flash=immune=recoil=bank=bob=delay=0;hp=100;
   thermalAlarm=armor=warp=heat=superDelay=chain=wins=saved=0;
   shield=shieldReady=shieldHit=dash=dashSide=dashReady=nearMiss=heatZone=0;
-  energy=100;boost=1;armorDue=21;
+  energy=100;boost=1;armorDue=32;rapid=0;
   shownVitals='';departure=sos=boss=news=beam=superBeam=warning=null;death='';pace=speed;
-  lootAt=rand(7,13);heavyAt=rand(20,35);sosAt=rand(115,245);bossAt=rand(48,78);
+  lootAt=rand(10,15);heavyAt=rand(20,35);sosAt=rand(115,245);bossAt=rand(48,78);
   density=1;changeAt=rand(10,17);spawn=.95;danger=4.6;raid=9;
   rocks=[];bolts=[];flashes=[];sparks=[];popups=[];deck=[];recent=[];loot=[];
   dust=Array.from({length:touch?175:305},()=>position(rand(1,470),rand(-400,400),rand(-420,420)));
@@ -385,14 +430,13 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   for(const a of [[205,0,0,1,true],[130,-56,-13,2],[167,59,30,1],[310,89,-41,2],[264,-98,57,0],[330,24,93,1],[240,165,-24,0],[418,-247,27,2]])spawnTarget(...a);
   for(let i=0;i<24;i++)ambient(true);
   for(const o of rocks)o.age=1;
-  drop('armor',position(157,23,6));
-  drop('part',position(276,-38,-21));
+  drop('armor',position(124,21,5));
   for(const o of loot)o.age=1;
   state='ready';sheet.scrollTop=0;sheet.hidden=guide.hidden=true;bar.hidden=aux.hidden=false;
   recorded=starting=false;intro=reduced?0:1;
   guide.innerHTML=touch?tr('<strong>Джойстик</strong> слева · <strong>Огонь</strong> справа','<strong>Steer</strong> on the left · <strong>Fire</strong> on the right'):
-   tr('<strong>Зажмите ЛКМ</strong> и ведите мышь　 <strong>A / D</strong> рывок　 <strong>P</strong> помощь',
-      '<strong>Hold LMB</strong> to steer and fire　 <strong>A / D</strong> dodge　 <strong>P</strong> help');
+   tr('<strong>Мышь</strong> курс　 <strong>ЛКМ</strong> огонь　 <strong>A / D</strong> манёвр　 <strong>P</strong> помощь',
+      '<strong>Mouse</strong> steer　 <strong>LMB</strong> fire　 <strong>A / D</strong> maneuver　 <strong>P</strong> help');
   document.documentElement.classList.add('fc-launch');
   dialog.classList.toggle('fc-intro',!!intro);hud();canvas.focus({preventScroll:true});resize();unlock();
   if(!intro){guide.hidden=false;return}
@@ -432,7 +476,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   guard.classList.toggle('active',shield>0);guard.classList.toggle('loaded',!shieldReady);
   const ring=shield?shield/guardTime:shieldReady?1-shieldReady/guardRecharge:0;
   guard.style.setProperty('--charge',ring*360+'deg');
-  pulse.style.setProperty('--charge',(energy%100)*3.6+'deg');
+  pulse.style.setProperty('--charge',(energy===maxEnergy?360:(energy%100)*3.6)+'deg');
   pulse.classList.toggle('loaded',energy>=100);jump.classList.toggle('loaded',!!boost)
  }
  // Show both sections on desktop. Phones keep the same help in two tabs.
@@ -453,20 +497,20 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const stickIcon='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>';
   const steering=touch?
    row(stickIcon,'Задавайте курс левым джойстиком. Чем дальше от центра, тем круче поворот.','Steer with the left stick. Push farther from the center to turn faster.'):
-   row(key(tr('ЛКМ','LMB')),'Зажмите, чтобы стрелять по курсу. Для поворота сместите курсор от центра. Отпустите кнопку, чтобы лететь прямо.','Hold to fire straight ahead. Move the pointer away from the center to turn. Release to fly straight.');
+   row(key(tr('Мышь','Mouse')),'Корабль поворачивает за курсором. Для прямого полёта верните курсор в центр прицела.','The ship turns toward the pointer. Center it on the crosshair to fly straight.');
   const rule=(ru,en)=>'<li>'+tr(ru,en)+'</li>';
   body.insertAdjacentHTML('afterbegin','<section><h3>'+tabs[0].textContent+'</h3><dl>'+steering+
-   row(touch?icon('faster')+icon('slower'):key('W')+key('S'),'Удерживайте для разгона или торможения','Hold to speed up or brake')+
-   row(touch?icon('left')+icon('right'):key('A')+key('D'),'Рывок влево или вправо. Уклоняйтесь, когда у прицела появятся две стрелки.','Dodge left or right when two chevrons appear beside the crosshair.')+
-   (touch?row(icon('trigger'),'Удерживайте для огня по курсу','Hold to fire straight ahead'):'')+
+   row(touch?icon('faster')+icon('slower'):key('W')+key('S'),'Удерживайте для форсажа или полной остановки','Hold to boost or come to a full stop')+
+   row(touch?icon('left')+icon('right'):key('A')+key('D'),'Нажмите для рывка вбок, удерживайте для резкого разворота. Стрелки у прицела предупреждают об обстреле.','Tap to dodge, hold to turn sharply. Chevrons beside the sight warn of incoming fire.')+
+   row(touch?icon('trigger'):key(tr('ЛКМ','LMB')),'Удерживайте для огня по курсу','Hold to fire straight ahead')+
    row(touch?icon('pulse'):key(tr('ПКМ','RMB')),'Супервыстрел с автонаведением','Auto-targeted super shot')+
    row(touch?icon('guard'):key('Shift'),'Щит на 3 с, перезарядка 12 с','Shield for 3 s, recharges in 12 s')+
    row(touch?icon('jump'):key(tr('Пробел','Space')),'Гиперскачок для выхода из боя','Hyperjump to escape combat')+
    row(touch?icon('pause'):key('P')+key('Esc'),'Пауза и продолжение полёта','Pause and resume')+
    '</dl></section><section><h3>'+tabs[1].textContent+'</h3><ul>'+
    rule('<b>Набирайте очки.</b> Сбивайте астероиды и вражеские корабли. За огонь по своим очки снимаются.','<b>Score points.</b> Destroy asteroids and enemy ships. Friendly fire costs points.')+
-   rule('<b>Суперпушка</b> копит заряд за каждую сбитую цель. В поле зрения она ищет сначала флагман, затем другие корабли врага и астероиды.','<b>Super cannon.</b> Each kill builds charge. The cannon targets a visible flagship first, then other enemy ships, then asteroids.')+
-   rule('<b>Бонусы</b> с врагов летят к вам сами. Остальные притягиваются вблизи. Крест чинит корпус, а при полном запасе укрепляет броню. Голубой щит даёт 50 единиц брони, молния — два супервыстрела, двойной шеврон — скачок.','<b>Pickups.</b> Loot flies to you. Pass near other items to pull them in. Crosses repair your hull or add armor if it’s full. Blue shields give 50 armor, lightning grants two super shots and double chevrons give one jump.')+
+   rule('<b>Суперпушка.</b> Копите заряд за сбитые цели. Запас — два выстрела. Сначала пушка наводится на видимый флагман, затем на другие корабли и астероиды.','<b>Super cannon.</b> Kills charge up to two shots. The cannon targets a visible flagship first, then other enemy ships, then asteroids.')+
+   rule('<b>Бонусы.</b> Подлетайте ближе для подбора. Добыча с врагов прилетит сама. Крест чинит корпус, голубой щит даёт 30 брони, молния — супервыстрел, шевроны — скачок. Три золотых луча ускоряют стрельбу на 5 с.','<b>Pickups.</b> Pass close to collect. Enemy loot flies to you. Crosses repair the hull, blue shields add 30 armor, lightning adds one super shot and chevrons give a jump. Three gold rays boost your fire rate for 5 s.')+
    rule('<b>SOS.</b> Подлетите к союзнику и защищайте его 15 с. Гиперскачок прервёт спасение.','<b>SOS.</b> Approach the ally and defend it for 15 s. Jumping ends the rescue.')+
    rule('<b>Щит</b> блокирует выстрелы, таран и жар. В двух внешних зонах Солнца жар слабый, у поверхности — смертельный. Даже со щитом облетайте Солнце, планеты и станцию.','<b>Shields</b> stop projectiles, ramming and heat. The two outer solar rings sting. Heat near the surface is deadly. Avoid hitting the sun, planets and station even with a shield.')+
    '</ul></section>')
@@ -540,7 +584,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(e.cancelable&&!e.target.closest('.fc-sheet,.fc-tools'))e.preventDefault()
  },{passive:false});
  function clearInput(){
-  held.clear();pressed.clear();joyId=shotId=mouse=null;joy=[0,0];queued=false;stick.firstChild.style.transform='';
+  held.clear();pressed.clear();joyId=shotId=mouse=null;joy=[0,0];
+  queued=mouseFire=false;yawRate=pitchRate=0;stick.firstChild.style.transform='';
   for(const el of nav.querySelectorAll('button'))el.classList.remove('pressed')
  }
  function active(){
@@ -567,13 +612,21 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();special(button)};
   button.onclick=e=>{if(!e.detail)special(button)}
  }
- const navButtons=[['left',-1],['right',1],['faster','KeyW'],['slower','KeyS']];
+ const navButtons=[['left','KeyA'],['right','KeyD'],['faster','KeyW'],['slower','KeyS']];
+ function maneuver(code){
+  if(code==='KeyA'||code==='KeyD')dodge(code==='KeyA'?-1:1)
+ }
+ function down(code){
+  if(held.has(code))return 1;
+  for(const key of pressed.values())if(key===code)return 1;
+  return 0
+ }
  for(const [name,control] of navButtons){
   const button=q('.fc-'+name);
   button.onpointerdown=e=>{
    if(!active()||e.button!==0)return;
    e.preventDefault();button.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});begin();
-   if(typeof control==='number')dodge(control);
+   maneuver(control);
    pressed.set(e.pointerId,control);button.classList.add('pressed')
   };
   button.onpointercancel=button.onlostpointercapture=button.onpointerup=e=>{
@@ -590,8 +643,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(!active())return;
   e.preventDefault();if(e.repeat)return;
   if(shortcuts[e.code]){special(shortcuts[e.code]);return}
-  if(e.code==='KeyA'||e.code==='KeyD'){dodge(e.code==='KeyA'?-1:1);return}
-  held.add(e.code);begin()
+  held.add(e.code);begin();maneuver(e.code)
  });
  dialog.addEventListener('keyup',e=>held.delete(e.code));
  function tilt(e){
@@ -599,19 +651,26 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const radius=b.width*.35,m=max(radius,hypot(x,y),1);
   joy=[x/m,y/m];stick.firstChild.style.transform='translate('+joy[0]*radius+'px,'+joy[1]*radius+'px)'
  }
- // Chorded mouse buttons produce only one pointerdown. Use mouse events for
- // both buttons so the super cannon also works during a continuous burst.
+ // The pointer sets the turn rate independently of the trigger. Keep touch
+ // and pen events out of this path, including synthetic mouse events on taps.
+ canvas.onpointermove=e=>{
+  if(e.pointerType!=='mouse'||!active())return;
+  mouse=[e.clientX,e.clientY];
+  if(!(e.buttons&1))mouseFire=false;
+  if(state==='ready'&&!intro)begin()
+ };
+ canvas.onpointerleave=e=>{
+  if(e.pointerType==='mouse'){mouse=null;mouseFire=false}
+ };
+ // Mousedown also fires for a second button during a continuous burst.
  canvas.onmousedown=e=>{
   if(!active()||e.sourceCapabilities?.firesTouchEvents)return;
   e.preventDefault();
   if(e.button===2){special(pulse);return}
   if(e.button!==0)return;
-  mouse=[e.clientX,e.clientY];queued=true;begin()
+  mouse=[e.clientX,e.clientY];mouseFire=queued=true;begin()
  };
- window.addEventListener('mousemove',e=>{
-  if(mouse)mouse=e.buttons&1?[e.clientX,e.clientY]:null
- });
- window.addEventListener('mouseup',e=>{if(e.button===0)mouse=null});
+ window.addEventListener('mouseup',e=>{if(e.button===0)mouseFire=false});
  // Suppress compatibility mouse events from a tap on the viewing area.
  canvas.onpointerdown=e=>{if(e.pointerType!=='mouse')e.preventDefault()};
  for(const el of [stick,fire]){
@@ -632,14 +691,14 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
 
  // Damage and hit tests share world units regardless of screen size.
  const sizes=[
-  {r:6,life:1,damage:9,points:100,charge:5},
-  {r:11,life:3,damage:18,points:220,charge:8},
-  {r:17,life:5,damage:32,points:400,charge:12},
-  {r:13,life:6,damage:22,points:600,charge:16,name:tr('Перехватчик','Interceptor')},
-  {r:16,life:10,damage:26,points:800,charge:19,name:tr('Штурмовик','Striker')},
-  {r:19,life:14,damage:35,points:1050,charge:24,name:tr('Торпедоносец','Torpedo ship')},
-  {r:24,life:30,damage:64,points:1550,charge:30,heavy:true},
-  {r:36,life:154,damage:48,points:6000,charge:30,name:tr('Флагман','Flagship'),boss:true}
+  {r:6,life:2,damage:14,points:100,charge:3},
+  {r:11,life:5,damage:28,points:220,charge:5},
+  {r:17,life:8,damage:44,points:400,charge:8},
+  {r:13,life:6,damage:22,points:600,charge:11,name:tr('Перехватчик','Interceptor')},
+  {r:16,life:10,damage:26,points:800,charge:14,name:tr('Штурмовик','Striker')},
+  {r:19,life:14,damage:35,points:1050,charge:17,name:tr('Торпедоносец','Torpedo ship')},
+  {r:24,life:36,damage:78,points:1550,charge:20,heavy:true},
+  {r:36,life:154,damage:48,points:6000,charge:24,name:tr('Флагман','Flagship'),boss:true}
  ];
  function nextId(){
   if(!deck.length){
@@ -648,7 +707,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   }
   return deck.pop()
  }
- const speed=38;
+ const speed=38,maxThrust=2.65;
  function blocked(p,r){
   return land.some(o=>!o.mark&&len(sub(o.p,p))<o.radius+r)
  }
@@ -659,7 +718,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const v=incoming?add(mul(forward,pace),sub(pos,p),closing/z):
    add(add(mul(forward,rand(-18,6)),right,rand(-10,10)),up,rand(-7,7));
   const o={...s,p,v,type,enemy,incoming,id:s.name||nextId(),health:s.life,age:0,
-   spin:rand(-.55,.55),angle:rand(0,TAU),tile:floor(random()*8),cool:rand(1.45,2.25),hit:0,burst:0};
+   spin:rand(-.55,.55),angle:rand(0,TAU),tile:floor(random()*8),cool:rand(1.15,1.8),hit:0,burst:0};
   rocks.push(o);return o
  }
  function ambient(initial=false){
@@ -672,47 +731,62 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  }
  const pickups={
   part:[tr('Ремонт','Repair'),'#67ffb0'],armor:[tr('Броня','Armor'),'#61ceff'],
-  full:[tr('Полный ремонт','Full repair'),'#a1ffe3'],pulse:[tr('Суперзаряд','Super shot'),white],jump:[tr('Гиперскачок','Hyperjump'),'#c19fff']
+  rapid:[tr('Беглый огонь','Rapid fire'),gold],full:[tr('Полный ремонт','Full repair'),'#a1ffe3'],pulse:[tr('Суперзаряд','Super shot'),white],jump:[tr('Гиперскачок','Hyperjump'),'#c19fff']
  };
- // Free cargo locks on inside the magnet radius. Salvage from a kill is
- // already locked, even if the ship turns or accelerates past the wreck.
- function drop(kind,p,locked=false){
-  if(!locked&&blocked(p,4))return false;
-  loot.push({kind,p,r:4,age:0,locked});return true
+ // The magnet latches once. Track the final approach in screen coordinates
+ // so fast turns and boosts cannot carry a reward behind the camera.
+ function attract(o,reward){
+  const a=project(o.p);
+  let x=clamp(a.x,24,w-24),y=clamp(a.y,28,h-24);
+  if(reward){
+   x=clamp(x,53,w-53);y=clamp(y+32,h*.23,shipY-50);
+   if(abs(x-cx)<44&&abs(y-cy)<52)x=cx+(x<cx?-56:56)
+  }
+  o.locked={x:x/w,y:y/h,start:o.age,hold:reward?rewardPause:0,travel:reward?.54:.27}
+ }
+ function drop(kind,p,reward=false){
+  if(!reward&&blocked(p,4))return false;
+  const o={kind,p,r:4,age:0,locked:null};
+  if(reward)attract(o,true);
+  loot.push(o);return true
  }
  function collect(o){
   let gain='';
   const [name,tint]=pickups[o.kind];
-  if(o.kind==='pulse'){energy+=200;gain=' +2'}
-  else if(o.kind==='jump'){boost++;gain=' +1'}
-  else{
-   const repair=o.kind==='full'?100:o.kind==='part'?10:0;
-   const restored=min(100-hp,repair),plating=min(100-armor,repair?min(10,repair-restored):50);
-   hp+=restored;armor+=plating;
-   if(restored)gain=' +'+Math.ceil(restored)+'%';
-   if(plating)gain+=(repair?' · '+pickups.armor[0]:'')+' +'+Math.ceil(plating);
-   if(!gain){score+=50;gain=' +50 '+tr('очков','pts')}
-   if(plating)armorDue=time+24
+  if(o.kind==='pulse'){
+   const added=min(100,maxEnergy-energy);energy+=added;
+   if(added)gain=added===100?' +1':' +'+added+'%'
+  }else if(o.kind==='jump'){
+   if(boost<3){boost++;gain=' +1'}
+  }else if(o.kind==='rapid'){
+   rapid=rapidDuration;gain=tr(' · 5 с',' · 5 s')
+  }else if(o.kind==='armor'){
+   const added=min(60-armor,30);
+   if(added){armor+=added;gain=' +'+Math.ceil(added);armorDue=time+32}
+  }else{
+   const restored=min(100-hp,o.kind==='full'?100:10);
+   if(restored){hp+=restored;gain=' +'+Math.ceil(restored)+'%'}
   }
+  if(!gain){score+=50;gain=' +50 '+tr('очков','pts')}
   notice(name+gain,tint,1.5);fx('get');hud()
  }
  function salvage(dt){
   if(time>lootAt){
-   const chance=random(),needed=armor<35&&time>=armorDue;
-   const kind=needed||chance<.26?'armor':chance<.42?'jump':chance<.49?'pulse':'part';
-   const placed=drop(kind,position(rand(188,292),rand(-46,46),rand(-28,28)));
-   lootAt=time+(placed?rand(7,12):1)
+   const chance=random(),needed=armor<15&&time>=armorDue;
+   const kind=needed||chance<.19?'armor':chance<.40?'jump':chance<.44?'pulse':chance<.73?'rapid':'part';
+   const placed=drop(kind,position(rand(188,292),rand(-53,53),rand(-33,33)));
+   lootAt=time+(placed?rand(10,16):1)
   }
   loot=loot.filter(o=>{
    o.age+=dt;
-   const delta=sub(pos,o.p),d=len(delta);
-   if(d<76)o.locked=true;
-   if(!o.locked)return d<610&&o.age<28;
-   // Travel faster than maximum thrust. Clamp the last step to avoid orbiting.
-   const travel=dt*max(141,d*3.25);
-   if(d<=travel+8){collect(o);return false}
-   o.p=add(o.p,delta,travel/d);
-   return true
+   if(!o.locked){
+    const d=len(sub(pos,o.p));
+    if(d>magnetRadius)return d<610&&o.age<28;
+    attract(o,false)
+   }
+   const {start,hold,travel}=o.locked;
+   if(o.age<start+hold+travel)return true;
+   collect(o);return false
   })
  }
  function scheduleBoss(){
@@ -796,14 +870,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  function gather(){
   drawList=[];
   for(const o of [...land,...rocks,...loot,...(sos?[sos]:[])]){
+   if(o.locked)continue;
    const a=project(o.p),growth=o.radius||o.sos?1:min(1,o.age/(o.boss?1.36:o.kind?.42:.78));
-   if(o.kind&&o.locked){
-    // Keep a captured pickup moving into the visible ship as it passes the camera.
-    const d=len(sub(o.p,pos)),pull=clamp((70-d)/62,0,1);
-    if(pull){
-     a.x+=(cx-a.x)*pull;a.y+=(shipY-a.y)*pull;a.z=max(9,a.z)
-    }
-   }
    const r=(o.radius||o.r)*a.k*growth;
    if(a.z<(o.radius?2:8)||a.x<-r*3||a.x>w+r*3||a.y<-r*3||a.y>h+r*3)continue;
    drawList.push({...a,r,o})
@@ -866,11 +934,11 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    notice(tr('Флагман уничтожен','Flagship destroyed'))
   }else if(o.enemy||o.heavy){
    const roll=random();
-   drop(armor<25||roll<.32?'armor':roll<.5?'jump':'part',o.p,true)
-  }else if(random()<.11)drop(random()<.28?'armor':'part',o.p,true);
+   drop(roll<.22?'armor':roll<.40?'part':roll<.55?'jump':roll<.59?'pulse':'rapid',o.p,true)
+  }else if(random()<.075)drop(random()<.25?'part':'rapid',o.p,true);
   score+=o.points;kills++;
   const before=floor(energy/100);
-  energy+=power>1?Math.ceil(o.charge*.38):o.charge;
+  energy=min(maxEnergy,energy+(power>1?floor(o.charge*.25):o.charge));
   if(floor(energy/100)>before&&!o.boss)notice(tr('Суперзаряд +1','Super shot +1'),white,1.2);
   burst(o.p,o.enemy?red:gold,o.r,true);explosionSound(o);
   popups.push({x:a.x,y:a.y,age:0,text:'+'+o.points});
@@ -881,7 +949,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(powerful){
    if(!a){notice(tr('Нет цели в поле зрения','No target in view'),white,1);return}
    energy-=100;superBeam={x:a.x,y:a.y,t:.37};superDelay=.58;recoil=.24;fx('pulse')
-  }else{beam={x:cx,y:cy,t:.091};recoil=.108;delay+=.12;fx('fire')}
+  }else{beam={x:cx,y:cy,t:.091};recoil=.108;delay+=rapid>0?.075:.12;fx('fire')}
   if(a&&friendly(a)){
    const loss=min(score,50);
    score-=loss;notice(tr('Огонь по своим','Friendly fire')+(loss?'  -'+loss:''),red,1)
@@ -912,23 +980,30 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  }
  // Rotate orthonormal camera axes in local space. No pole or pitch clamp.
  function steer(dt){
-  const down=code=>Number(held.has(code));
-  const axis=(delta,span)=>Math.sign(delta)*clamp((abs(delta)-10)/span,0,1);
-  const mx=mouse?axis(mouse[0]-cx,F*.57):0,my=mouse?axis(mouse[1]-cy,F*.54):0;
-  const x=warp?0:clamp(joy[0]+mx+down('ArrowRight')-down('ArrowLeft'),-1,1);
-  const y=warp?0:clamp(joy[1]+my+down('ArrowDown')-down('ArrowUp'),-1,1);
-  const horizontal=x*(.51+abs(x)*.81)*dt,vertical=-y*(.44+abs(y)*.65)*dt;
+  // Keep the response linear near the sight for precise corrections. A
+  // radial dead zone suppresses pointer jitter without trapping either axis.
+  const dx=mouse?mouse[0]-cx:0,dy=mouse?mouse[1]-cy:0,d=hypot(dx,dy);
+  const gain=d>3?min(1,(d-3)/min(260,F*.34))/d:0;
+  const side=down('KeyD')-down('KeyA');
+  const yaw=side?side*3.35:dx*gain*2.35+(joy[0]+down('ArrowRight')-down('ArrowLeft'))*1.72;
+  const pitch=dy*gain*2.05+(joy[1]+down('ArrowDown')-down('ArrowUp'))*1.48;
+  const ease=1-exp(-dt*32);
+  yawRate=warp?0:yawRate+(yaw-yawRate)*ease;
+  pitchRate=warp?0:pitchRate+(pitch-pitchRate)*ease;
+  if(abs(yawRate)<.0001)yawRate=0;
+  if(abs(pitchRate)<.0001)pitchRate=0;
+  const horizontal=yawRate*dt,vertical=-pitchRate*dt;
   const f=add(mul(forward,cos(horizontal)),right,sin(horizontal));
   right=unit(add(mul(right,cos(horizontal)),forward,-sin(horizontal)));
   forward=unit(add(mul(f,cos(vertical)),up,sin(vertical)));
   up=unit(add(mul(up,cos(vertical)),f,-sin(vertical)));
-  const roll=dash?dashSide*sin(PI*dash/dodgeTime)*1.4:x;
-  bank+=(roll-bank)*(1-exp(-(dash?21:8)*dt));bob+=(y-bob)*(1-exp(-7*dt));
-  if(x||y)skyDirty=true;
-  const pedals=pressed.size?[...pressed.values()]:[];
-  const thrust=Number(held.has('KeyW')||pedals.includes('KeyW'))-Number(held.has('KeyS')||pedals.includes('KeyS'));
-  const cruise=sos?.active?1.4:speed;
-  pace+=(cruise*(thrust>0?1.9:thrust<0?.32:1)-pace)*(1-exp(-7*dt));
+  const roll=dash?dashSide*sin(PI*dash/dodgeTime)*1.4:clamp(yawRate/1.82,-1,1);
+  bank+=(roll-bank)*(1-exp(-19*dt));bob+=(clamp(pitchRate/1.5,-1,1)-bob)*(1-exp(-16*dt));
+  if(horizontal||vertical)skyDirty=true;
+  const thrust=down('KeyW')-down('KeyS');
+  const targetSpeed=thrust<0?0:thrust>0?speed*maxThrust:sos?.active?1.4:speed;
+  pace+=(targetSpeed-pace)*(1-exp(-(thrust<0?16:10)*dt));
+  if(abs(targetSpeed-pace)<.5)pace=targetSpeed;
   if(dash>0){
    // Smooth displacement, independent of frame rate and subsequent steering.
    const next=max(0,dash-dt);
@@ -1035,13 +1110,13 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(o.boss){
    const torpedo=o.burst%3===0;
    for(const a of (torpedo?[-14,0,14]:[-32,-15,0,15,32]))fireBolt(o,a,torpedo);
-   o.cool=torpedo?2.75:1.78
+   o.cool=torpedo?2.25:1.43
   }else if(o.type===3){
-   fireBolt(o);o.cool=o.burst%2?.32:rand(2.65,3.4)
+   fireBolt(o);o.cool=o.burst%2?.3:rand(2.05,2.65)
   }else if(o.type===4){
-   for(const a of [-15,0,15])fireBolt(o,a);o.cool=rand(2.5,3.25)
+   for(const a of [-15,0,15])fireBolt(o,a);o.cool=rand(1.92,2.58)
   }else{
-   fireBolt(o,0,true);o.cool=rand(3,4.2)
+   fireBolt(o,0,true);o.cool=rand(2.3,3.35)
   }
  }
  // Half-width of the visible ship is 2.7 world units, with a narrow
@@ -1099,7 +1174,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   })
  }
  function step(dt){
-  time+=dt;delay=max(-.01,delay-dt);superDelay-=dt;immune-=dt;
+  time+=dt;delay=max(-.01,delay-dt);superDelay-=dt;immune-=dt;rapid=max(0,rapid-dt);
   recoil=max(0,recoil-dt);flash=max(0,flash-dt*1.45);
   if(news&&(news.t-=dt)<=0)news=null;
   if(beam&&(beam.t-=dt)<=0)beam=null;
@@ -1124,12 +1199,12 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  function loop(ms){
   if(state!=='run')return;
   const elapsed=last?(ms-last)/1000:1/60;
-  if(last&&elapsed<(touch?.030:.015)){frame=requestAnimationFrame(loop);return}
+  if(last&&elapsed<(touch?.014:.006)){frame=requestAnimationFrame(loop);return}
   last=ms;
   let dt=min(.09,elapsed);
   while(dt>0&&hp>0){
    const substep=min(dt,1/90);step(substep);dt-=substep;
-   if((queued||mouse||shotId!==null)&&delay<=0&&hp>0&&!warp){
+   if((queued||mouseFire||shotId!==null)&&delay<=0&&hp>0&&!warp){
     gather();shoot();queued=false
    }
   }
@@ -1236,6 +1311,9 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  // sloped wing panels and edge lights keep the black surfaces readable.
  function player(){
   const approach=clamp(intro*2.9,0,1),lift=approach**2*(h-shipY+shipW);
+  // Coasting leaves only the pilot light. Long plumes follow actual speed
+  // so they taper off smoothly when thrust is released, including on touch.
+  const throttle=warp?1:min(1,pace/speed),burn=warp?1:clamp((pace/speed-1)/(maxThrust-1),0,1);
   c.save();c.translate(cx,shipY+lift+(reduced?0:sin(time*2)*1.5+recoil*29));
   c.scale(shipW/200,shipW/200);c.rotate(bank*.48);
   c.transform(1,0,-bank*.18,1-bob*.2,0,0);
@@ -1287,17 +1365,26 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    line(22,5,40,9,'#75808d',.78);
    poly('#03050a',17,9,42,11,40,21,18,21);
    for(let j=0;j<6;j++)line(20+j*3.5,10,20+j*3.5,14,'#41444b',1);
-   const stream=(warp?102:18+24*pace/speed)+sin(time*36+side)*4+approach*19;
-   glow(29,26,18,'#ff6513',.96,stream*1.36);glow(29,18,34,'#ff9f25',.84,15);
-   c.save();c.globalCompositeOperation='lighter';
+   const ripple=reduced?0:sin(time*33+side)*throttle*(3+burn*6);
+   const stream=6+36*throttle+78*burn+ripple+approach*19;
+   c.save();c.globalAlpha=.16+.84*throttle;
+   glow(29,20+stream*.19,18+burn*9,'#ff6513',.96,stream);
+   glow(29,18,34+burn*14,'#ff9f25',.84,10+throttle*5);
+   c.globalCompositeOperation='lighter';
    const plume=c.createLinearGradient(0,15,0,17+stream);
    for(const [a,s] of [[0,'#ffffff'],[.14,'#ffed99'],[.42,'#ff9015a0'],[1,'#fd460000']])plume.addColorStop(a,s);
    c.fillStyle=plume;c.beginPath();c.moveTo(19,16);c.lineTo(39,16);
-   c.bezierCurveTo(36,22,34,28,29,17+stream);
-   c.bezierCurveTo(24,28,22,22,19,16);c.fill();
-   for(let j=0;j<4;j++)glow(29,21+j*stream*.14,6-j,'#ffb45a',.72-j*.14,stream*.17);
+   c.bezierCurveTo(36+7*burn,16+stream*.16,34,16+stream*.33,29,17+stream);
+   c.bezierCurveTo(24,16+stream*.33,22-7*burn,16+stream*.16,19,16);c.fill();
+   for(let j=0;j<4;j++)glow(29,19+j*stream*.15,6+burn*3-j,'#ffb45a',.72-j*.14,stream*.17);
    line(20,16,38,16,gold,5);line(21,16,37,16,white,2.4);
-   glow(29,19,13,'#ffdf80',1,18);c.restore();c.restore()
+   glow(29,19,13,'#ffdf80',1,5+throttle*13);
+   if(burn){
+    glow(29,17,51,'#ffda80',burn*.91,3);
+    glow(29,37,10,'#bcdcff',burn,stream*.5);
+    glow(95,18,5,'#ff9b27',burn,19)
+   }
+   c.restore();c.restore()
   }
   poly('#080b11',0,-55,14,-22,17,13,0,27,-17,13,-14,-22);
   poly('#293343',0,-55,0,21,-16,9,-10,-24);
@@ -1491,10 +1578,20 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   }
   c.restore();if(o.hit>0)glow(x,y,r*1.6,white,o.hit*8)
  }
- function cargo(a){
+ function magnetTrail(o){
+  const m=o.locked,t=clamp((o.age-m.start-m.hold)/m.travel,0,1);
+  const u=t*t*(3-2*t),x=m.x*w*(1-u)+cx*u,y=m.y*h*(1-u)+shipY*u;
+  const showing=m.hold&&t===0;
+  cargo({x,y,r:15,o},showing);
+  if(showing&&o.age>.15){
+   const [name,tint]=pickups[o.kind];
+   label(name,x,y+28,tint,11)
+  }
+ }
+ function cargo(a,showing=false){
   const {x,y,o}=a,[name,tint]=pickups[o.kind],s=clamp(a.r*.82,7.5,touch?11:13);
   c.save();c.translate(x,y);c.globalAlpha=min(1,o.age*5);
-  if(o.locked){
+  if(o.locked&&!showing){
    const d=hypot(cx-x,shipY-y)||1;
    line(0,0,(x-cx)/d*s*2.3,(y-shipY)/d*s*2.3,tint+'88',1.55)
   }
@@ -1503,6 +1600,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(o.kind==='part'||o.kind==='full'){
    line(-5,0,5,0,tint,3);line(0,-5,0,5,tint,3);
    if(o.kind==='full')circle(0,0,7,tint,1)
+  }else if(o.kind==='rapid'){
+   for(const dx of [-4,0,4])line(dx-1,4,dx+1,dx?-3:-6,tint,1.9)
   }else if(o.kind==='jump'){
    for(let i of [-3,2]){line(-5,i+2,0,i-2,tint,1.8);line(5,i+2,0,i-2,tint,1.8)}
   }else if(o.kind==='armor')poly(tint,-6,-5,0,-7,6,-5,5,3,0,7,-5,3);
@@ -1607,6 +1706,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    circle(cx,cy,r,tint,1.25,t-.43,t+.43);
    line(cx+(r+3)*cos(t),cy+(r+3)*sin(t),cx+(r+8)*cos(t),cy+(r+8)*sin(t),tint,1.4)
   }
+  if(rapid>0)circle(cx,cy,26,gold,2,-PI/2,-PI/2+TAU*rapid/rapidDuration);
   incoming();
   if(mouse){
    const dx=mouse[0]-cx,dy=mouse[1]-cy,d=hypot(dx,dy);
@@ -1669,11 +1769,21 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  }
  function render(){
   background();
+  // Project each dust trail back along the flight axis. Length increases
+  // with speed and parallax, leaving the central sight clear.
+  const burn=reduced||warp?0:clamp((pace/speed-1)/(maxThrust-1),0,1);
   for(const d of dust){
    const {x,y,z,k}=project(d);
    if(z<4||x<0||x>w||y<0||y>h)continue;
-   const t=min(.12,(1+pace/speed*.6)/z);
-   line(x,y,x+(cx-x)*t,y+(cy-y)*t,'#c4e5ff99',min(1.6,k*.35))
+   const head=min(.12,min(1.6,pace*.042)/z),width=clamp(k*.34,.68,1.6);
+   if(burn>0){
+    const t=min(.26,head+burn*32/z);
+    c.globalAlpha=burn;
+    line(x,y,x+(cx-x)*t,y+(cy-y)*t,'#89ccff55',width);
+    line(x,y,x+(cx-x)*t*.55,y+(cy-y)*t*.55,'#a8e3ff88',width);
+    c.globalAlpha=1
+   }
+   line(x,y,x+(cx-x)*head,y+(cy-y)*head,'#d0edffbd',width)
   }
   gather();
   if(departure){
@@ -1698,6 +1808,9 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    if(sky.style.opacity!=='1')sky.style.opacity=1;
    if(warp)tunnel(warp/warpTime);else if(hp>0)display()
   }
-  if(hp>0)player()
+  if(hp>0){
+   for(const o of loot)if(o.locked)magnetTrail(o);
+   player()
+  }
  }
 };
