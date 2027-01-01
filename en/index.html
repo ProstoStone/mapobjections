@@ -43,6 +43,7 @@ layout: null
 <script defer src="catalog.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 <script defer src="readings.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 <script defer src="https://prostostone.github.io/portal-return.js?v=mapobjections-20261229"></script>
+<script defer src="../flight.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 <script defer src="../map.js?v={% if site.github.build_revision and site.github.build_revision != empty %}{{ site.github.build_revision }}{% else %}{{ site.time | date: '%s' }}{% endif %}"></script>
 </head>
 <body>
@@ -93,6 +94,7 @@ layout: null
 <button type="button" data-mode="1" aria-pressed="false" title="Sphere · 2"><svg><use href="#i-globe"/></svg><span>Sphere</span></button>
 <button type="button" data-mode="2" aria-pressed="false" title="Sectors · 3"><svg><use href="#i-pie"/></svg><span>Sectors</span></button>
 <button type="button" data-mode="3" aria-pressed="false" title="Hologram · 4"><svg><use href="#i-holo"/></svg><span>Hologram</span></button>
+<button type="button" id="launch" aria-haspopup="dialog" title="Space flight · 5" aria-label="Flight" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 20 12 16 2 20Z M12 9v7 M9 20l-1 2m7-2 1 2"/></svg><span>Flight</span></button>
 </nav>
 <button type="button" id="layers" class="glass" aria-controls="panel" aria-expanded="false" title="Map layers and all objections"><svg><use href="#i-layers"/></svg>Layers<svg class="tiny"><use href="#i-up"/></svg></button>
 <div id="camera">

@@ -143,19 +143,21 @@ function project(x,y,z){
  let fac=scale/(1-d/cameraDistance);
  return {x:sx+u*fac,y:sy+(v*si-y*ci)*fac,z:d,k:fac};
 }
-function coord(r,t,y=0,tilt=0,az=0){
- if(!tilt)return project(r*cos(t),y,r*sin(t));
+function coord(r,t,y=0,tilt=0,az=0,projector=project){
+ if(!tilt)return projector(r*cos(t),y,r*sin(t));
  let ct=r*cos(t-az),st=r*sin(t-az),v=st*cos(tilt);
- return project(ct*cos(az)-v*sin(az),y+st*sin(tilt),ct*sin(az)+v*cos(az));
+ return projector(ct*cos(az)-v*sin(az),y+st*sin(tilt),ct*sin(az)+v*cos(az));
 }
 function altitude(r){return (165-r*.56)*holo}
 function arr(r,t,y=0,tilt=0,az=0){return coord(r,t,altitude(r)+y,tilt,az)}
-function tiltS(i){return sphere*(.74+.1*sin(i*1.7))}
-function plane(id,t,r,lh=0){
+function tiltS(i,amount=sphere){return amount*(.74+.1*sin(i*1.7))}
+function plane(id,t,r,lh=0,world=false){
+ const amount=world?1:sphere;
  let o=DICT[id],incl=0,az=0,e=0;
- if(o?.kind==='shell'){incl=sphere*(o.i-1.6)*.33;az=o.i*1.71}
- else if(o?.kind==='sector'){incl=tiltS(o.i);az=o.a+[1,-1,.52,-1,1,-1.15,.85][o.i];e=(o.i%2?7:-4)*holo}
- else if(o?.kind==='sat'){incl=sphere*(o.i%2?1:-1)*.84;az=o.i*1.1}
+ if(o?.kind==='shell'){incl=amount*(o.i-1.6)*.33;az=o.i*1.71}
+ else if(o?.kind==='sector'){incl=tiltS(o.i,amount);az=o.a+[1,-1,.52,-1,1,-1.15,.85][o.i];e=(o.i%2?7:-4)*holo}
+ else if(o?.kind==='sat'){incl=amount*(o.i%2?1:-1)*.84;az=o.i*1.1}
+ if(world)return coord(r,t,lh,incl,az,(x,y,z)=>[x,y,z]);
  return arr(r,t,lh+e,incl,az);
 }
 function atNode(o){
@@ -1605,7 +1607,7 @@ function pick(x,y){
  return best;
 }
 
-const panel=$('panel'),copy=$('copy'),stage=$('stage'),tip=$('tip'),modals=$('views').querySelectorAll('button'),quiet=$('hint');
+const panel=$('panel'),copy=$('copy'),stage=$('stage'),tip=$('tip'),modals=$('views').querySelectorAll('button[data-mode]'),quiet=$('hint');
 const uiIcon=(id,small=false)=>'<svg aria-hidden="true"'+(small?' class="tiny"':'')+'><use href="#i-'+id+'"/></svg>';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const newTab=' target="_blank" rel="noopener noreferrer"';
@@ -2487,7 +2489,7 @@ function listen(){
   if(calm&&!paused)pause();
  });
  window.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||!canRun)return;
+  if(piloting||e.ctrlKey||e.altKey||e.metaKey||!canRun)return;
   if(e.target.closest?.('input,textarea,select,[contenteditable=true]')){
    // Leave native Escape clearing intact; an empty list search can return to the map.
    if(e.key==='Escape'&&route==='catalog'&&e.target.id==='readerSearch'&&!e.target.value&&!nativeFull()){
@@ -2498,7 +2500,8 @@ function listen(){
   if(e.key==='Escape'){if(nativeFull())return;if(route)previous();else origin();return}
   if(e.target.closest?.('button,a,summary')&&['Enter',' '].includes(e.key))return;
   if(e.target.closest?.('#copy')&&[' ','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
-  if(e.key===' ')pause();
+  if(e.key==='5'&&!route)$('launch').click();
+  else if(e.key===' ')pause();
   else if(e.key==='Home')origin();
   else if(e.key==='+'||e.key==='=')zoomAt(targetZoom*1.21);
   else if(e.key==='-'||e.key==='−')zoomAt(targetZoom/1.21);
@@ -2539,7 +2542,9 @@ function updateButtons(){
  $('less').disabled=targetZoom<=zoomMin()+.001&&!active;
  $('more').disabled=targetZoom>=zoomMax()-.001
 }
+let piloting=false;
 function loop(ms){
+ if(piloting){sleeping=true;lastFrame=0;return}
  const still=paused||route||gesture||hover;
  // Stop scheduling frames once a still sphere has settled. The next input wakes it.
  if(document.hidden||(mode===1&&still&&!fading&&!redo&&moving<.0005&&!trav)){
@@ -2586,6 +2591,29 @@ function loadTexture(v){
   img.src=(english?'../':'')+v;
  })
 }
+// Render the map's artwork once for the flight camera. Restore all map state
+// before yielding to input or the animation loop.
+function flightArt(){
+ const saved=[c,W,H,pix,mode,holo,yaw,hover,buffers];
+ const sprite=(side,draw)=>{
+   const pic=size(side,side);
+   c=pic.getContext('2d');W=H=side;const x=side/2;
+   draw(x);return pic
+ };
+ try{
+  pix=1;mode=0;holo=yaw=0;hover=null;buffers=new Map();
+  const planets=LOCS.map(o=>({
+   pos:plane(o.id,o.a,o.r,0,true),radius:o.rad*1.55,name:o.name,
+   pic:sprite(672,x=>planet({x,y:x,z:0},148,o,{x:x+435,y:x-140,z:48}))
+  }));
+  const marks=NODES.map(o=>({pos:plane(o.id,o.a,o.r,0,true),name:Th[o.i]}));
+  const station={pos:plane(MF.id,MF.a,MF.r,0,true),pic:stationArtwork(false)[0],name:tr('МФ','MPh')};
+  const enemy=sprite(288,x=>paintCraft(x,x,255,[0,.58,-.81],[1,0,0],[0,-.81,-.58],{id:1}));
+  return {planets,marks,station,enemy,sun:tex.sun,rocks:tex.rocks,sky:tex.sky,portrait:tex.portrait}
+ }finally{
+  [c,W,H,pix,mode,holo,yaw,hover,buffers]=saved;
+ }
+}
 async function start(){
  try{
   screenUI();resize();showMotion();
@@ -2610,6 +2638,13 @@ async function start(){
     sc.imageSmoothingQuality='high';sc.drawImage(starImg,0,0,size1,size1);starImg=tex.solar;
   }
   listen();draw();canRun=true;$('load').hidden=true;scrollHint();restoreView();portalEntryRestored=true;
+  if(window.installMapFlight){
+   window.installMapFlight($('launch'),{tr,flightArt,ids:items.map(t=>key(t.id)),onFlight(value){
+    piloting=value;lastFrame=nextSphereFrame=0;
+    if(value){clearHover();pointerCache.clear();gesture=false;vx=vy=0}
+    else{resize();invalidate()}
+   }});
+  }
   setTimeout(disappear,12500);
   requestAnimationFrame(loop);
  }catch(e){
