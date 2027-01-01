@@ -437,6 +437,22 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 #copy .source-pair .source-pin{font-size:.92em;line-height:1;text-decoration:none;padding:2px 3px;flex-shrink:0}
 #readerEmpty{margin:18px 4px;color:var(--muted,var(--fade));line-height:1.55}
 
+/* Keep the project switcher beside the title or directly below it on phones. */
+#stage header{container:map-header / inline-size}
+.projects-link{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:8px;
+ margin:0 auto 0 22px;padding:0 14px;height:var(--control);border-radius:24px;pointer-events:auto;
+ text-decoration:none;white-space:nowrap;color:var(--paper);font-size:13px;touch-action:manipulation}
+.projects-link svg{width:17px;height:17px;color:var(--light)}
+.projects-link:is(:hover,:focus-visible){color:var(--light);border-color:#ffda9088}
+@container map-header (max-width:680px){
+ .projects-link{margin-left:12px;padding:0 11px;font-size:12px}
+}
+@container map-header (max-width:605px){
+ .projects-link{position:absolute;top:calc(100% + 10px);left:0;margin:0;height:34px;gap:7px}
+ #stage.inspect:has(#panel.wide) .projects-link{display:none}
+}
+.touchSide #stage.inspect .projects-link{display:none}
+
 /* A standard language link stays accessible while the side panel is open. */
 #language{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--paper);font:700 13px/1 Orbit,Arial,sans-serif;letter-spacing:.04em;text-decoration:none;touch-action:manipulation}
 #language:hover,#language:focus-visible{color:var(--light);border-color:#ffda9088}
