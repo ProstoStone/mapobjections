@@ -615,11 +615,20 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 .fc-guide{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);bottom:var(--padB);padding:10px 22px;border:1px solid #9bc7f243;background:#030b18bb;border-radius:32px;line-height:1.55;color:#d5e5f5;font-size:13px;text-align:center;white-space:nowrap}
 .fc-guide strong{color:#ffe0a1;font-weight:400}
 /* One thumb steers, the other can fire or trigger a special at the same time. */
+.fc-rescue{
+ position:absolute;left:50%;transform:translateX(-50%);top:max(62px,calc(var(--padY) + 52px),calc(13.6vh - 21px));
+ padding:9px 16px;min-height:44px;gap:9px;border-radius:22px;border:1px solid #73ffc4;
+ background:#07362ff2;color:#dcfff1;font-weight:600;white-space:nowrap;box-shadow:0 0 23px #45fcb533
+}
+.fc-rescue kbd{border:1px solid #8fffd0;border-radius:5px;padding:0 6px;font:600 14px/21px var(--mono)}
+.fc-touch .fc-rescue kbd,.fc-dying .fc-rescue{display:none}
+.fc-rescue:before{content:'SOS';color:#73ffc4;font:600 14px var(--mono)}
+.fc-rescue:active{background:#166656}
 .fc-nav,.fc-trigger{display:none;position:absolute;bottom:var(--padB);touch-action:none}
 .fc-touch .fc-nav{
- --key:clamp(40px,11.6vmin,52px);--stick:clamp(72px,21vmin,112px);
- display:grid;left:var(--padX);grid-template:var(--key) var(--stick) var(--key)/var(--key) var(--stick) var(--key);
- align-items:center;justify-items:center;gap:4px;pointer-events:none
+ --key:clamp(40px,11.6vmin,52px);--stick:clamp(86px,24vmin,126px);
+ display:grid;left:var(--padX);grid-template:var(--key) repeat(2,calc((var(--stick) - 6px)/2))/repeat(2,calc((var(--stick) - 6px)/2)) var(--key);
+ align-items:center;justify-items:center;gap:6px;pointer-events:none
 }
 .fc-nav>*{pointer-events:auto;touch-action:none;border-radius:50%}
 .fc-nav button{
@@ -629,10 +638,10 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 .fc-nav button svg{width:45%;height:45%;stroke-width:1.9}
 .fc-nav.fc-reloading :is(.fc-left,.fc-right){opacity:.45}
 .fc-nav button.pressed{color:#fff;background:#358ebda3;border-color:#a9ecff}
-.fc-left{grid-area:2/1}.fc-right{grid-area:2/3}
-.fc-faster{grid-area:1/2}.fc-slower{grid-area:3/2}
+.fc-left{grid-area:1/1}.fc-right{grid-area:1/2}
+.fc-faster{grid-area:2/3}.fc-slower{grid-area:3/3}
 .fc-stick{
- display:flex;position:relative;grid-area:2/2;align-items:center;justify-content:center;
+ display:flex;position:relative;grid-area:2/1/4/3;align-items:center;justify-content:center;
  width:var(--stick);height:var(--stick);background:#09172777;border:1px solid #96d8ff69;box-shadow:inset 0 0 18px #43aff526
 }
 .fc-stick:before,.fc-stick:after{content:'';position:absolute;height:1px;width:85%;background:#a6e0ff40}
@@ -693,16 +702,15 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 .fc-touch .fc-aux button{pointer-events:auto;width:clamp(46px,12vmin,56px);height:clamp(46px,12vmin,56px)}
 #cockpit .fc-tools button{touch-action:manipulation}
 @media(orientation:landscape){
- #cockpit.fc-touch{--thumb:calc(var(--padX) + 3vw)}
+ #cockpit.fc-touch{--thumb:calc(var(--padX) + 4.25vw)}
  .fc-touch .fc-nav{left:var(--thumb)}
- #cockpit.fc-touch .fc-trigger{right:var(--thumb);bottom:calc(var(--padB) + clamp(36px,12vmin,62px))}
+ #cockpit.fc-touch .fc-trigger{right:var(--thumb);bottom:var(--padB)}
  .fc-touch .fc-aux{right:calc(var(--thumb) + clamp(76px,22vmin,108px) + 14px);flex-direction:column}
 }
 @media(orientation:portrait){
- #cockpit.fc-touch{--fire:clamp(70px,21vmin,108px);--ability:clamp(42px,12vmin,56px)}
- .fc-touch .fc-nav{left:max(8px,env(safe-area-inset-left),2.5vw)}
- #cockpit.fc-touch .fc-trigger{width:var(--fire);bottom:calc(var(--padB) + 12px);right:calc(var(--padX) + 4px)}
- .fc-touch .fc-aux{display:grid;grid-template:repeat(2,var(--ability))/repeat(2,var(--ability));gap:clamp(6px,2vw,12px);bottom:calc(var(--padB) + var(--fire) + 28px)}
+ #cockpit.fc-touch{--fire:clamp(76px,22vmin,108px);--ability:clamp(42px,12vmin,56px)}
+ #cockpit.fc-touch .fc-trigger{width:var(--fire);bottom:var(--padB);right:var(--padX)}
+ .fc-touch .fc-aux{display:grid;grid-template:repeat(2,var(--ability))/repeat(2,var(--ability));gap:clamp(6px,2vw,12px);bottom:calc(var(--padB) + var(--fire) + 15px)}
  .fc-touch .fc-aux button{width:var(--ability);height:var(--ability)}
  .fc-touch .fc-guard{grid-area:2/1}
  .fc-touch .fc-pulse{grid-area:2/2}
@@ -726,7 +734,7 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
  .fc-score{left:42%}
 }
 @media(max-width:360px) and (orientation:portrait){
- .fc-touch .fc-nav{--key:38px;--stick:66px;gap:3px}
+ .fc-touch .fc-nav{--key:40px}
 }
 @media(max-width:1020px){
  #cockpit:not(.fc-touch) .fc-guide{bottom:auto;top:calc(var(--padY) + 64px);width:max-content;max-width:93%;white-space:normal}
