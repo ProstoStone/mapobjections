@@ -68,6 +68,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  let rapid;
  let shield,shieldReady,shieldHit,dash,dashAxis,dashSide,dashReady,nearMiss,heatZone,armorDue;
  const ignitionTime=3.6;
+ // Distances measured from the visible photosphere, in world units.
+ const solarWarning=117.5,solarDanger=77.5,solarCritical=46.5;
  let ignition,penalty,penaltyRun,penaltyUntil,roundFeedbackAt,throttleDrag=null;
  let thermalAlarm,energy,armor,boost,warp,warpLength,heat,loot,lootAt,superDelay,superBeam,news,death,warning;
  let raidPhase,raidPhaseAt;
@@ -98,8 +100,22 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    list.append(li)
   }
  }
- // Short synthesized effects, nearby enemy engines and the pilot's thrusters.
+ // Layered sound effects, nearby enemy engines and the pilot's thrusters.
  let audio,bus,noise,engine,drone,pan,thrustGain,thrustFilter,sound=true;
+ const soundScript=document.querySelector('script[src*="flight.js"]');
+ let effectsBank=null,bankLoading=false,shotIndex=0,blastIndex=0;
+ function loadEffects(){
+  if(bankLoading||effectsBank||!soundScript)return;
+  bankLoading=true;
+  const url=new URL('assets/flight-fx.mp3',soundScript.src);
+  url.search=new URL(soundScript.src).search;
+  fetch(url).then(response=>{
+   if(!response.ok)throw Error('Audio unavailable');
+   return response.arrayBuffer()
+  }).then(bytes=>audio.decodeAudioData(bytes)).then(buffer=>{
+   effectsBank=buffer
+  }).catch(()=>{}).finally(()=>{bankLoading=false})
+ }
  const soundKey='objection-flight.sound';
  try{sound=localStorage.getItem(soundKey)!=='off'}catch{}
  function soundIcon(){
@@ -118,7 +134,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    if(!audio){
     audio=new (window.AudioContext||window.webkitAudioContext)();
     // Reserve headroom when a super shot sets off several blasts on one side.
-    const master=audio.createGain();master.gain.value=.75;
+    const master=audio.createGain();master.gain.value=.71;
     bus=audio.createGain();bus.connect(audio.createDynamicsCompressor()).connect(master).connect(audio.destination);
     // Independent channels spread the debris around the pressure front.
     // Start each layer at a random offset, reusing this buffer for all effects.
@@ -134,19 +150,19 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     thruster.connect(thrustFilter).connect(thrustGain).connect(bus);thruster.start();
     engine=audio.createGain();engine.gain.value=0;
     const filter=audio.createBiquadFilter();filter.frequency.value=230;
-    drone=audio.createOscillator();drone.type='sawtooth';drone.connect(filter).connect(engine);
+    drone=audio.createOscillator();drone.type='triangle';drone.connect(filter).connect(engine);
     pan=audio.createStereoPanner?.();
     if(pan)engine.connect(pan).connect(bus);else engine.connect(bus);
     drone.start()
    }
-   audio.resume().catch(()=>{});mix()
+   audio.resume().catch(()=>{});mix();loadEffects()
   }catch{sound=false;soundIcon()}
  }
  function hum(){
   if(!audio||!sound||!hp)return;
   const t=audio.currentTime,throttle=warp?0:clamp(pace/(maxThrust*speed),0,1);
   // Follow actual acceleration and braking, including the coast to a stop.
-  thrustGain.gain.setTargetAtTime(.11*throttle,t,.13);
+  thrustGain.gain.setTargetAtTime(.15*throttle,t,.13);
   thrustFilter.frequency.setTargetAtTime(115+throttle**2*(555+31*sin(time*1.8)),t,.15);
   let d=420,nearest;
   for(const o of rocks)if(o.enemy){
@@ -167,6 +183,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    if(now-lastFx.get(id)<.055)return;
    lastFx.set(id,now)
   }
+  if(id==='fire')side=shotIndex%2?.12:-.12;
   let dest=bus;
   if(side&&audio.createStereoPanner){
    const end=.82*clamp(side,-1,1);
@@ -175,6 +192,19 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     dest.pan.setValueAtTime(id==='dodge'?-end*.13:end*.24,now);
     dest.pan.linearRampToValueAtTime(end,now+.16)
    }else dest.pan.value=end
+  }
+  // The bank has five plasma shots, three fractures and a reactor blast.
+  // Gate the tail independently of playback rate to keep rapid fire clear.
+  function sample(offset,length,volume,rate=1,delay=0){
+   const src=audio.createBufferSource(),level=audio.createGain();
+   const start=now+delay,end=start+length/rate;
+   src.buffer=effectsBank;src.playbackRate.value=rate;
+   level.gain.setValueAtTime(.0001,start);
+   level.gain.linearRampToValueAtTime(volume,start+.003);
+   level.gain.setValueAtTime(volume,start+(end-start)*.48);
+   level.gain.exponentialRampToValueAtTime(.0001,end);
+   src.connect(level).connect(dest);
+   src.start(start,offset);src.stop(end)
   }
   function tone(type,start,end,duration,volume,offset=0,attack=.006,q=.7){
    const at=now+offset,g=audio.createGain(),wave=type==='wave',hiss=wave||type==='noise'||type==='band';
@@ -216,20 +246,36 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    src.start(now+offset,rand(0,noise.duration-span));src.stop(now+offset+span)
   }
   switch(id){
-   case 'fire':
-    tone('triangle',rand(940,1220),rand(280,420),.135,.094);
-    tone('band',rand(2700,4600),300,.17,.27,0,.003);
-    tone('noise',850,310,.16,.42,.006);break;
+   case 'fire':{
+    const fast=rapid>0;
+    const index=shotIndex++%4;
+    const rate=rand(.91,1.03)*(fast?1.16:1);
+    if(effectsBank)sample(.08+index*.55,fast?.15:.21,fast?.24:.34,rate);
+    else tone('triangle',940*rate,280,.125,.068);
+    tone('sine',330*rate,83,.14,.105,0,.003);
+    tone('band',2300*rate,410,.13,.22,0,.003);
+    tone('noise',920,290,.135,.34,.003);break
+   }
    case 'pulse':
-    tone('sawtooth',150,1750,.16,.07);
+    if(effectsBank)sample(2.28,.42,.78,.71,.032);
+    tone('triangle',165,1420,.17,.105);
+    tone('sine',212,43,.49,.21,.035,.012);
     tone('wave',3800,290,.57,.42,.037,.006);
     tone('wave',260,58,1.01,1.52,.045,.02);
     tone('triangle',1350,220,.71,.12,.09);break;
    case 'hit':
-    tone('band',rand(1900,5100),760,.18,.32,0,.002);
-    shards(4,.13,.27,.012);break;
+    tone('band',rand(1450,3500),610,.16,.23,0,.002);
+    shards(3,.115,.18,.012);break;
    case 'rock':{
     const size=rand(.86,1.12);
+    if(effectsBank){
+     const offset=[3,4.75,6.5][blastIndex++%3];
+     sample(offset,1.43,.87,1.08/size);
+     tone('wave',rand(750,1300),105,.74*size,.83,.004,.012);
+     tone('wave',275/size,61,1.4*size,1.46,.016,.036);
+     shards(18,.93*size,.27,.034);
+     break
+    }
     // Fracture, broad shock front, rolling low end and a cloud of debris.
     // No pitched oscillator in the impact or the detonation.
     tone('noise',rand(5800,9500),710,.31,.52,0,.003);
@@ -239,15 +285,17 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     shards(31,1.28*size,.46,.046);break
    }
    case 'comet':
+    if(effectsBank)sample(3,1.54,.69,.69);
     tone('noise',5200,290,.44,.59,0,.003);
     tone('wave',1020,150,1.24,.86,.009,.023);
     tone('wave',260,56,2.32,2.55,.02,.048);
     tone('band',590,5400,1.84,.63,.1,.24,1.25);
     shards(37,1.64,.52,.08);break;
    case 'ship':
+    if(effectsBank)sample(8.15,1.54,.71,rand(1.1,1.42));
     tone('noise',6500,160,.48,.54);
     tone('wave',510,84,1.16,1.44,.012,.026);
-    tone('sawtooth',rand(660,850),58,.49,.061,.019);
+    tone('triangle',rand(490,710),58,.44,.052,.019);
     tone('wave',2300,145,.62,.47,rand(.11,.18),.007);
     shards(17,.91,.38,.112);break;
    case 'injury':{ // Short metallic cabin impact.
@@ -259,10 +307,12 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     shards(6,.24,.32,.04);break
    }
    case 'sun':
-    tone('band',800,4900,.57,.28,0,.11,1.4);
+    tone('band',600,rand(2350,3650),.57,.24,0,.11,1.4);
+    tone('wave',415,130,.61,.38,.014,.054);
     tone('band',4600,990,.51,.16,.075,.063,2.4);
     shards(17,.44,.13,.035);break;
    case 'death':
+    if(effectsBank)sample(8.15,2.28,.83,.90);
     engine.gain.setTargetAtTime(0,now,.025);
     thrustGain.gain.setTargetAtTime(0,now,.025);
     tone('noise',8900,160,.49,.73,0,.002);
@@ -273,21 +323,27 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('wave',205,40,1.67,1.95,.33,.1);
     tone('sine',1670,1430,1.47,.022,.55,.14);break;
    case 'boss':
+    if(effectsBank){
+     sample(4.75,1.48,.61,.84);
+     sample(8.15,2.61,.77,.72,.32)
+    }
     for(const t of [0,.14,.33,.58]){
      tone('noise',rand(2100,5400),195,.58,.53,t,.004);
      tone('noise',rand(260,510),49,1.4,1.86,t+.018,.033)
     }
-    tone('sawtooth',270,30,1.68,.11,.06,.25);
+    tone('triangle',270,30,1.68,.11,.06,.25);
     tone('wave',880,112,1.74,.81,.46,.046);
     tone('wave',174,37,2.34,2.95,.58,.09);
     shards(38,1.77,.57,.36);break;
    case 'shield':
+    tone('wave',670,155,.75,.36,0,.048);
+    tone('sine',278,555,.8,.063,.11,.15);
     tone('band',230,2400,.63,.41,0,.12);
     tone('sine',135,880,.51,.15,0,.085);
     tone('sine',550,830,.65,.078,.11,.07);break;
    case 'block':
     tone('band',4100,310,.29,.36);
-    tone('sine',1540,425,.35,.1);
+    tone('sine',rand(970,1360),425,.35,.078);
     tone('sine',880,1800,.23,.055,.028);break;
    case 'dodge':
     tone('noise',1700,92,.43,.83,0,.033);
@@ -297,10 +353,29 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('band',3700,480,.32,.47,0,.052,4.6);
     tone('sine',1480,270,.25,.042,.012,.047);break;
    case 'ally':tone('triangle',660,1270,.13,.06);break;
-   case 'enemy':tone('sawtooth',rand(285,415),78,.27,.086);tone('triangle',180,625,.13,.09);break;
+   case 'enemy':
+    if(effectsBank)sample(1.18,.22,.23,rand(.64,.81));
+    tone('triangle',rand(285,415),78,.23,.071);
+    tone('band',1450,330,.18,.22);break;
+   case 'volley':
+    tone('band',rand(1300,2100),390,.105,.35,0,.002);
+    tone('sine',rand(410,490),135,.094,.081,0,.002);break;
+   case 'torpedo':
+    tone('wave',670,230,.6,.58,.01,.04);
+    tone('triangle',295,79,.38,.1);
+    tone('band',480,2400,.52,.29,.07,.065);break;
    case 'warp':tone('noise',140,6000,1.25,.49);tone('triangle',56,1150,.81,.16);tone('sine',170,32,.7,.35,.57);break;
    case 'warn':tone('sine',300,245,.31,.18);tone('sine',300,245,.33,.18,.34);break;
-   case 'get':tone('sine',440,1150,.22,.16);tone('sine',810,1520,.2,.085,.11)
+   case 'repair':
+    tone('sine',310,624,.38,.13,.01,.036);
+    tone('sine',624,932,.46,.067,.103,.045);break;
+   case 'armor':
+    tone('triangle',184,390,.28,.14);
+    tone('band',1950,470,.25,.32);
+    tone('sine',865,866,.46,.059,.068);break;
+   case 'get':
+    tone('sine',480,rand(950,1090),.24,.12);
+    tone('sine',840,1340,.3,.068,.083)
   }
  }
  soundIcon();
@@ -847,7 +922,9 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    if(restored){hp+=restored;gain=' +'+Math.ceil(restored)+'%'}
   }
   if(!gain){score+=50;gain=' +50 '+tr('очков','pts')}
-  notice(name+gain,tint,1.5);fx('get');hud()
+  notice(name+gain,tint,1.5);
+  fx(o.kind==='armor'?'armor':o.kind==='part'||o.kind==='full'?'repair':'get');
+  hud()
  }
  function salvage(dt){
   if(time>lootAt){
@@ -1189,7 +1266,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    if(body.mark||body.distance-body.radius>240)continue;
    const v=sub(body.p,pos),edge=bodyDistance(body,v),ahead=dot(v,forward);
    if(body.sun){
-    zone=edge<93?3:edge<155?2:edge<235?1:0;
+    zone=edge<solarCritical?3:edge<solarDanger?2:edge<solarWarning?1:0;
     if(!zone)continue;
     if(heatZone!==zone)thermalAlarm=0;
     heatZone=zone;
@@ -1197,7 +1274,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
      // Limit only the inward component in the corona. Escape and lateral
      // movement stay at full speed even during a boosted approach.
      const previousRadius=len(sub(body.p,previous));
-     const minRadius=max(body.radius+2,previousRadius-22*dt);
+     const minRadius=max(body.radius+2,previousRadius-11*dt);
      if(body.distance<minRadius){
       pos=add(body.p,unit(v),-minRadius);
       surroundings();camera()
@@ -1324,7 +1401,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   o.v=add(o.v,sub(goal,o.v),1-exp(-dt*2.1));
   o.roll=side*.17;
   if((o.cool-=dt)>0||dot(sub(o.p,pos),forward)<40||len(sub(o.p,pos))>385)return;
-  fx('enemy',soundSide(o.p));
+  const direction=soundSide(o.p);
   if(o.type===3||o.type===4){
    // Roll once per volley. Each light round takes its own fresh lead.
    if(!o.volleyLeft){
@@ -1333,12 +1410,13 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }
    o.volleyLeft--;
    if(o.rapidVolley){
-    fireBolt(o,0,false,true);
+    fx('volley',direction);fireBolt(o,0,false,true);
     o.cool=o.volleyLeft?.108:rand(1.95,2.4);
     return
    }
   }
   o.burst++;
+  fx(o.type===5||o.boss&&o.burst%3===0?'torpedo':'enemy',direction);
   if(o.boss){
    const torpedo=o.burst%3===0;
    for(const a of (torpedo?[-14,0,14]:[-32,-15,0,15,32]))fireBolt(o,a,torpedo);
@@ -1953,37 +2031,63 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   }
   c.restore()
  }
+ // Keep the flight axis clear. Stack alerts in the existing status area,
+ // or use a single strip on short landscape screens.
  function alertPanel(y,width,height){
   const half=min(width,w-24)/2,top=y-height/2;
-  c.fillStyle='#280a14e8';c.fillRect(cx-half,top,2*half,height);
+  c.save();
+  const glass=c.createLinearGradient(0,top,0,top+height);
+  glass.addColorStop(0,'#fa41413b');
+  glass.addColorStop(.35,'#29091890');
+  glass.addColorStop(1,'#530d2059');
+  c.fillStyle=glass;c.fillRect(cx-half,top,half*2,height);
+  c.fillStyle='#ff988710';
+  for(let i=2;i<height;i+=4)c.fillRect(cx-half,top+i,half*2,1);
   for(const side of [-1,1]){
    const x=cx+side*half;
-   line(x,top,x,top+height,'#ff7467',2);
-   for(const edge of [top,top+height])line(x,edge,x-side*14,edge,'#ff7467',2)
-  }
- }
- function dangerHUD(){
-  const compact=h<480;
-  if(heatZone>=2){
-   const y=cy-(compact?48:72),height=compact?43:58;
-   alertPanel(y,336,height);
-   label(tr('ОПАСНОСТЬ ВОЗГОРАНИЯ','IGNITION WARNING'),cx,y-4,'#ff8176',compact?14:18);
-   let action=tr('Развернитесь и уходите','Turn away from the Sun');
-   if(heatZone===3){
-    const seconds=(Math.ceil((ignitionTime-ignition)*10)/10).toFixed(1).replace('.',tr(',','.'));
-    action=shield?tr('Щит сдерживает жар','Shield holding'):
-     tr('Уходите! До взрыва ','Escape! Ignition in ')+seconds+tr(' с',' s');
-    const half=min(154,w*.41),bar=y+height/2-3;
-    line(cx-half,bar,cx+half,bar,'#682b36',3);
-    line(cx-half,bar,cx-half+2*half*ignition/ignitionTime,bar,red,3)
+   line(x,top+6,x,top+height-6,'#ff93847a',1);
+   for(const edge of [top,top+height]){
+    line(cx,edge,x-side*6,edge,'#ff88733d',1);
+    line(x-side*6,edge,x-side*21,edge,'#ff9884',1.6);
+    line(x-side*6,edge,x,edge+(edge===top?6:-6),'#ff9884',1.6)
    }
-   label(action,cx,y+(compact?12:15),white,compact?12:14)
   }
-  if(time<penaltyUntil){
-   const y=cy+(compact?40:65);
-   alertPanel(y,310,compact?30:40);
-   const amount=penaltyRun?'  −'+penaltyRun:'';
-   label(tr('ОГОНЬ ПО СВОИМ','FRIENDLY FIRE')+amount,cx,y+6,'#ff8777',compact?16:20)
+  c.restore()
+ }
+ function dangerHUD(anchor){
+  const burning=heatZone>=2,penalized=time<penaltyUntil;
+  if(!burning&&!penalized)return;
+  const small=h<500;
+  const amount=penaltyRun?'  −'+penaltyRun:'';
+  const loss=tr('ОГОНЬ ПО СВОИМ','FRIENDLY FIRE')+amount;
+  const seconds=(Math.ceil((ignitionTime-ignition)*10)/10).toFixed(1).replace('.',tr(',','.'));
+  const countdown=shield?tr('Щит активен','Shield active'):seconds+tr(' с',' s');
+  let title=tr('ОПАСНОСТЬ ВОЗГОРАНИЯ','IGNITION WARNING');
+  let action=tr('Развернитесь и уходите','Turn away from the Sun');
+  if(heatZone===3)action=shield?countdown:tr('Уходите! До взрыва ','Escape! Ignition in ')+countdown;
+  let height=burning?48:34;
+  if(burning&&penalized)height+=24;
+  if(small)height=30;
+  const y=max(anchor,56+height/2);
+  const width=small&&burning&&penalized?min(w-24,520):320;
+  alertPanel(y,width,height);
+  if(small){
+   if(heatZone===3)title+= '  '+countdown;
+   const text=burning&&penalized?title+'   /   '+loss:burning?title:loss;
+   const font=clamp((width-22)/(.64*text.length),10,14);
+   label(text,cx,y+5,'#ffafa2',font)
+  }else{
+   const start=y-height/2;
+   if(burning){
+    label(title,cx,start+19,'#ffac9b',16);
+    label(action,cx,start+37,white,13)
+   }
+   if(penalized)label(loss,cx,burning?start+61:y+6,'#ffab97',17)
+  }
+  if(heatZone===3){
+   const half=min(width/2-12,w/2-22),bar=y+height/2-2;
+   line(cx-half,bar,cx+half,bar,'#ff796535',2);
+   line(cx-half,bar,cx-half+2*half*ignition/ignitionTime,bar,'#ff6654',2)
   }
  }
  function display(){
@@ -2042,6 +2146,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }
   }
   const messageY=top+(linking?(touch?53:68):boss||sos?37:7);
+  const alertVisible=heatZone>=2||time<penaltyUntil;
   if((heatZone===1||warning)&&heatZone<2){
    const y=messageY;
    const amount=warning?1:heat;
@@ -2054,12 +2159,17 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }
    glow(cx-offset+7,y-4,12+amount*18,tint,.62+amount*.38);
    label(alert,cx+9,y,tint,13)
-  }else if(news&&heatZone<2)label(news.text,cx,messageY,news.color,13);
+  }else if(news&&!alertVisible)label(news.text,cx,messageY,news.color,13);
   if(flash>0||heat>0){
    c.globalAlpha=min(.76,flash*(reduced?.36:1)+heat*.53);
    c.fillStyle=damageShade;c.fillRect(0,0,w,h);c.globalAlpha=1
   }
-  dangerHUD()
+  if(alertVisible){
+   let anchor=messageY;
+   if(h>=500&&(boss||sos))anchor+=heatZone>=2&&time<penaltyUntil?20:10;
+   if((heatZone===1||warning)&&heatZone<2)anchor+=31;
+   dangerHUD(anchor)
+  }
  }
  function tunnel(t){
   if(reduced)return;
