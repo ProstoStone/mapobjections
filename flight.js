@@ -101,7 +101,11 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   }
  }
  // Layered sound effects, nearby enemy engines and the pilot's thrusters.
- let audio,bus,noise,engine,drone,pan,thrustGain,thrustFilter,sound=true;
+ const combatEffects=new Set([
+  'fire','pulse','enemy','volley','torpedo','ally','hit','injury','miss',
+  'shield','block','rock','comet','ship','boss','death'
+ ]);
+ let audio,bus,combatBus,noise,engine,drone,pan,thrustGain,thrustFilter,sound=true;
  const soundScript=document.querySelector('script[src*="flight.js"]');
  let effectsBank=null,bankLoading=false,shotIndex=0,blastIndex=0;
  function loadEffects(){
@@ -136,6 +140,17 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     // Reserve headroom when a super shot sets off several blasts on one side.
     const master=audio.createGain();master.gain.value=.71;
     bus=audio.createGain();bus.connect(audio.createDynamicsCompressor()).connect(master).connect(audio.destination);
+    // Add weight before compression. Roll off subsonic energy so blasts
+    // leave room for the next shot, even on a long burst.
+    combatBus=audio.createBiquadFilter();
+    combatBus.type='lowshelf';
+    combatBus.frequency.value=205;
+    combatBus.gain.value=4.5;
+    const rumbleCut=audio.createBiquadFilter();
+    rumbleCut.type='highpass';
+    rumbleCut.frequency.value=32;
+    rumbleCut.Q.value=-3;
+    combatBus.connect(rumbleCut).connect(bus);
     // Independent channels spread the debris around the pressure front.
     // Start each layer at a random offset, reusing this buffer for all effects.
     noise=audio.createBuffer(2,audio.sampleRate*4,audio.sampleRate);
@@ -184,10 +199,11 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    lastFx.set(id,now)
   }
   if(id==='fire')side=shotIndex%2?.12:-.12;
-  let dest=bus;
+  const output=combatEffects.has(id)?combatBus:bus;
+  let dest=output;
   if(side&&audio.createStereoPanner){
    const end=.82*clamp(side,-1,1);
-   dest=audio.createStereoPanner();dest.connect(bus);
+   dest=audio.createStereoPanner();dest.connect(output);
    if(id==='dodge'||id==='miss'){
     dest.pan.setValueAtTime(id==='dodge'?-end*.13:end*.24,now);
     dest.pan.linearRampToValueAtTime(end,now+.16)
@@ -245,11 +261,17 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }
    src.start(now+offset,rand(0,noise.duration-span));src.stop(now+offset+span)
   }
+  // A short bass transient under the plasma. The upper harmonics of
+  // the triangle wave keep the impact audible on small speakers.
+  function punch(hz,level,duration){
+   tone('triangle',hz,hz*.48,duration,level,.002,.005)
+  }
   switch(id){
    case 'fire':{
     const fast=rapid>0;
     const index=shotIndex++%4;
     const rate=rand(.91,1.03)*(fast?1.16:1);
+    punch(126*rate,fast?.125:.165,fast?.125:.19);
     if(effectsBank)sample(.08+index*.55,fast?.15:.21,fast?.24:.34,rate);
     else tone('triangle',940*rate,280,.125,.068);
     tone('sine',330*rate,83,.14,.105,0,.003);
@@ -257,6 +279,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('noise',920,290,.135,.34,.003);break
    }
    case 'pulse':
+    punch(96,.29,.46);
     if(effectsBank)sample(2.28,.42,.78,.71,.032);
     tone('triangle',165,1420,.17,.105);
     tone('sine',212,43,.49,.21,.035,.012);
@@ -264,6 +287,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('wave',260,58,1.01,1.52,.045,.02);
     tone('triangle',1350,220,.71,.12,.09);break;
    case 'hit':
+    punch(155,.077,.128);
     tone('band',rand(1450,3500),610,.16,.23,0,.002);
     shards(3,.115,.18,.012);break;
    case 'rock':{
@@ -299,6 +323,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('wave',2300,145,.62,.47,rand(.11,.18),.007);
     shards(17,.91,.38,.112);break;
    case 'injury':{ // Short metallic cabin impact.
+    punch(118,.155,.24);
     const f=rand(185,216);
     tone('noise',7100,440,.145,.63,0,.002);
     tone('band',380,130,.39,1.45,.005);
@@ -342,6 +367,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('sine',135,880,.51,.15,0,.085);
     tone('sine',550,830,.65,.078,.11,.07);break;
    case 'block':
+    punch(142,.105,.18);
     tone('band',4100,310,.29,.36);
     tone('sine',rand(970,1360),425,.35,.078);
     tone('sine',880,1800,.23,.055,.028);break;
@@ -350,17 +376,23 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     tone('band',270,3300,.48,.49,.02,.071);
     tone('triangle',190,52,.34,.111,.012,.03);break;
    case 'miss':
+    punch(137,.048,.17);
     tone('band',3700,480,.32,.47,0,.052,4.6);
     tone('sine',1480,270,.25,.042,.012,.047);break;
-   case 'ally':tone('triangle',660,1270,.13,.06);break;
+   case 'ally':
+    punch(162,.078,.14);
+    tone('triangle',660,1270,.13,.06);break;
    case 'enemy':
+    punch(134,.11,.165);
     if(effectsBank)sample(1.18,.22,.23,rand(.64,.81));
     tone('triangle',rand(285,415),78,.23,.071);
     tone('band',1450,330,.18,.22);break;
    case 'volley':
+    punch(146,.095,.124);
     tone('band',rand(1300,2100),390,.105,.35,0,.002);
     tone('sine',rand(410,490),135,.094,.081,0,.002);break;
    case 'torpedo':
+    punch(97,.185,.35);
     tone('wave',670,230,.6,.58,.01,.04);
     tone('triangle',295,79,.38,.1);
     tone('band',480,2400,.52,.29,.07,.065);break;
