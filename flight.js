@@ -60,15 +60,15 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  let state='off',frame=0,last=0,time,score,kills,hp,flash,immune,recoil,bank,bob,delay,spawn,danger,raid;
  let pos,forward,right,up,eye,rocks,bolts,flashes,sparks,popups,dust,beam,drawList,land,deck;
  let joy=[0,0],joyId=null,shotId=null,mouse=null,mouseFire=false,best=0,queued=false;
- let yawRate=0,pitchRate=0,mouseDX=0,mouseDY=0;
+ let yawRate=0,pitchRate=0,maneuverRate=0,mouseYaw=0,mousePitch=0,lastMouseMove=0;
  let mouseMode='idle',lockTimeout=0;
- const mouseSensitivity=.0028;
  const held=new Set(),pressed=new Map();
- const guardTime=3,guardRecharge=12,dodgeTime=.26,dodgeCooldown=.82;
+ const guardTime=3,guardRecharge=12,dodgeTime=touch?.26:.34,dodgeCooldown=.82;
  const magnetRadius=38,rewardPause=1,rapidDuration=5,maxEnergy=200;
  let rapid;
  let shield,shieldReady,shieldHit,dash,dashAxis,dashSide,dashReady,nearMiss,heatZone,armorDue;
  let thermalAlarm,energy,armor,boost,warp,warpLength,heat,loot,lootAt,superDelay,superBeam,news,death,warning;
+ let raidPhase,raidPhaseAt;
  let escort,allyBeam,departure,shownVitals,changeAt,density,bossAt,chain,boss,wins,heavyAt,sos,sosAt,saved,pace;
  let intro=0,starting=false,recorded=false,table=[];
  const recordKey='objection-flight.best.v1',runsKey='objection-flight.runs.v2';
@@ -427,7 +427,8 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   energy=100;boost=1;armorDue=32;rapid=0;
   rescueButton.hidden=true;shownVitals='';allyBeam=escort=departure=sos=boss=news=beam=superBeam=warning=null;death='';pace=speed;
   lootAt=rand(10,15);heavyAt=rand(20,35);sosAt=rand(14,20);bossAt=rand(48,78);
-  density=1;changeAt=rand(10,17);spawn=.95;danger=4.6;raid=4.2;
+  density=1;changeAt=rand(10,17);spawn=.95;danger=4.6;
+  raidPhase='quiet';raidPhaseAt=rand(8,11);raid=0;
   rocks=[];bolts=[];flashes=[];sparks=[];popups=[];deck=[];recent=[];loot=[];
   dust=Array.from({length:touch?175:305},()=>position(rand(1,470),rand(-400,400),rand(-420,420)));
   surroundings();
@@ -519,6 +520,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    rule(touch?'<b>SOS.</b> Подлетите и нажмите «Взять под защиту».':'<b>SOS.</b> Подлетите и нажмите E.',
     touch?'<b>SOS.</b> Approach and tap “Protect ally”.':'<b>SOS.</b> Approach and press E.')+
    rule('Союзник полетит рядом. Прикрывайте его 15 с, пока идёт ремонт. Щит защитит обоих. Потом союзник 60 с ведёт огонь, а очки идут вам.','Cover the ally flying beside you for 15 s during repairs. Your shield protects both ships. The ally then fights for 60 s and you get the points.')+
+   rule('Между налётами есть передышки. Таран, торпеды и столкновения с камнями наносят урон.','There are breaks between raids. Ramming, torpedoes and impacts with rocks deal damage.')+
    rule('<b>Щит</b> блокирует выстрелы, таран и жар. В двух внешних зонах Солнца жар слабый, у поверхности — смертельный. Даже со щитом облетайте Солнце, планеты и станцию.','<b>Shields</b> stop projectiles, ramming and heat. The two outer solar rings sting. Heat near the surface is deadly. Avoid hitting the sun, planets and station even with a shield.')+
    '</ul></section>')
  }
@@ -620,7 +622,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     document.exitPointerLock();return
    }
    clearTimeout(lockTimeout);
-   mouseMode='locked';mouse=null;mouseDX=mouseDY=0;
+   mouseMode='locked';mouse=null;mouseYaw=mousePitch=lastMouseMove=0;
    canvas.focus({preventScroll:true});
   }else if(mouseMode==='locked'){
    menu();
@@ -631,7 +633,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  });
  function clearInput(){
   held.clear();pressed.clear();joyId=shotId=mouse=null;joy=[0,0];
-  queued=mouseFire=false;yawRate=pitchRate=mouseDX=mouseDY=0;stick.firstChild.style.transform='';
+  queued=mouseFire=false;yawRate=pitchRate=maneuverRate=mouseYaw=mousePitch=lastMouseMove=0;stick.firstChild.style.transform='';
   for(const el of nav.querySelectorAll('button'))el.classList.remove('pressed')
  }
  function active(){
@@ -698,12 +700,23 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const radius=b.width*.35,m=max(radius,hypot(x,y),1);
   joy=[x/m,y/m];stick.firstChild.style.transform='translate('+joy[0]*radius+'px,'+joy[1]*radius+'px)'
  }
+ function aimMouse(e){
+  const elapsed=e.timeStamp-lastMouseMove;
+  const seconds=lastMouseMove&&elapsed<48?clamp(elapsed,.5,34)/1000:1/60;
+  const speed=hypot(e.movementX,e.movementY)/seconds;
+  // Fine aim near the center of the speed curve and full gain on a flick.
+  const blend=clamp((speed-160)/1500,0,1);
+  const sensitivity=.00155+.00125*blend*blend*(3-2*blend);
+  mouseYaw+=e.movementX*sensitivity;
+  mousePitch+=e.movementY*sensitivity;
+  lastMouseMove=e.timeStamp
+ }
  // The pointer sets the turn rate independently of the trigger. Keep touch
  // and pen events out of this path, including synthetic mouse events on taps.
  canvas.onpointermove=e=>{
   if(e.pointerType!=='mouse'||!active())return;
   if(mouseMode==='locked'){
-   if(!intro&&!warp){mouseDX+=e.movementX;mouseDY+=e.movementY}
+   if(!intro&&!warp)aimMouse(e)
   }else if(mouseMode==='fallback'||touch)mouse=[e.clientX,e.clientY];
   if(!(e.buttons&1))mouseFire=false;
   if(state==='ready'&&!intro)begin()
@@ -741,14 +754,14 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
 
  // Damage and hit tests share world units regardless of screen size.
  const sizes=[
-  {r:6,life:2,damage:14,points:100,charge:3},
-  {r:11,life:5,damage:28,points:220,charge:5},
-  {r:17,life:8,damage:44,points:400,charge:8},
-  {r:13,life:6,damage:22,points:600,charge:11,name:tr('Перехватчик','Interceptor')},
-  {r:16,life:10,damage:26,points:800,charge:14,name:tr('Штурмовик','Striker')},
-  {r:19,life:14,damage:35,points:1050,charge:17,name:tr('Торпедоносец','Torpedo ship')},
-  {r:24,life:36,damage:78,points:1550,charge:20,heavy:true},
-  {r:36,life:154,damage:48,points:6000,charge:24,name:tr('Флагман','Flagship'),boss:true}
+  {r:6,life:2,damage:18,points:100,charge:3},
+  {r:11,life:5,damage:34,points:220,charge:5},
+  {r:17,life:8,damage:53,points:400,charge:8},
+  {r:13,life:6,damage:28,points:600,charge:11,name:tr('Перехватчик','Interceptor')},
+  {r:16,life:10,damage:33,points:800,charge:14,name:tr('Штурмовик','Striker')},
+  {r:19,life:14,damage:44,points:1050,charge:17,name:tr('Торпедоносец','Torpedo ship')},
+  {r:24,life:36,damage:88,points:1550,charge:20,heavy:true},
+  {r:36,life:154,damage:60,points:6000,charge:24,name:tr('Флагман','Flagship'),boss:true}
  ];
  function nextId(){
   if(!deck.length){
@@ -845,34 +858,55 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   bossAt=time+(repeat?rand(8,18):rand(63,178));
   chain=repeat?chain+1:0
  }
- function encounters(dt){
-  if(time>=changeAt){
-   // A lull lets the previous field drift behind the player.
-   density=density===0?1:density===2||random()<.42?0:2;
-   changeAt=time+(density===0?rand(12,23):rand(9,20));
-   if(!density){spawn=0;danger=2;return}
+ function patrols(dt){
+  const enemies=rocks.filter(o=>o.enemy);
+  // A rescue can call in ships during a lull. Give them time to withdraw
+  // before starting the next quiet interval.
+  if(raidPhase==='retreat'||(raidPhase==='quiet'&&enemies.length)||(raidPhase==='attack'&&time>=raidPhaseAt)){
+   raidPhase='retreat';
+   for(const o of enemies){
+    if(o.retreat)continue;
+    const away=sub(o.p,pos);
+    o.retreat=unit(add(away,right,dot(away,right)<0?-100:100))
+   }
+  }
+  if(raidPhase==='quiet'){
+   if(time<raidPhaseAt)return;
+   raidPhase='attack';raidPhaseAt=time+rand(18,24);raid=0
+  }
+  if(raidPhase==='retreat'){
+   if(enemies.length||bolts.length)return;
+   raidPhase='quiet';raidPhaseAt=time+rand(10,16);
+   notice(tr('Радар чист · Передышка','Radar clear · All quiet'),cyan,2.4);
+   return
   }
   if(!boss&&time>=bossAt&&!sos){
    boss=spawnTarget(374,0,28,7);
    if(boss){
+    raidPhaseAt=max(raidPhaseAt,time+36);
     for(const sign of [-1,1]){
-     const escort=spawnTarget(290,sign*92,-27,sign<0?3:4);
-     if(escort)escort.wing=sign
+     const wingman=spawnTarget(290,sign*92,-27,sign<0?3:4);
+     if(wingman)wingman.wing=sign
     }
     fx('warn');notice(tr('Флагман с эскортом','Flagship and escorts'),red,3)
    }else bossAt=time+3
   }
+  if(boss||(raid-=dt)>0)return;
+  const nearby=enemies.filter(o=>dot(sub(o.p,pos),forward)>40&&len(sub(o.p,pos))<385);
+  if(nearby.length<2&&enemies.length<3){
+   const type=time<12?3:3+floor(random()*3);
+   const fighter=spawnTarget(268,rand(-65,65),rand(-34,34),type);
+   raid=fighter?rand(6,9)*(1-.18*min(1,time/175)):1.2
+  }else raid=1
+ }
+ function encounters(dt){
   if(sos?.active)return;
+  patrols(dt);
   const stress=min(1,time/175);
-  // Asteroid lulls should not also switch off the enemy patrols.
-  if(!boss&&(raid-=dt)<=0){
-   const patrol=rocks.filter(o=>o.enemy);
-   const nearby=patrol.filter(o=>dot(sub(o.p,pos),forward)>40&&len(sub(o.p,pos))<385);
-   if(nearby.length<2&&patrol.length<3){
-    const type=time<9?3:3+floor(random()*3);
-    const fighter=spawnTarget(268,rand(-65,65),rand(-34,34),type);
-    raid=fighter?rand(6,9)*(1-.18*stress):1.2
-   }else raid=1
+  if(time>=changeAt){
+   density=density===0?1:density===2||random()<.42?0:2;
+   changeAt=time+(density===0?rand(12,23):rand(9,20));
+   if(!density){spawn=0;danger=2}
   }
   if(!density)return;
   if((spawn-=dt)<=0){
@@ -905,13 +939,13 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const v=sub(p,pos);
   return clamp(dot(v,right)/max(1,len(v)),-1,1)
  }
- function hurt(n,cause,lethal=false,thermal=false,side=0){
+ function hurt(n,cause,lethal=false,thermal=false,side=0,impact=false){
   if(!hp||warp)return;
   if(!lethal&&shield>0){
    if(!thermal&&shieldHit<=0){shieldHit=.28;fx('block',side)}
    return
   }
-  if(!lethal&&!thermal&&immune>0)return;
+  if(!lethal&&!thermal&&!impact&&immune>0)return;
   const absorbed=min(armor,n);armor-=absorbed;
   hp=lethal?0:max(0,hp-(n-absorbed));
   if(!hp){
@@ -921,7 +955,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
     thermalAlarm=time+(heatZone===3?.5:1.55);
     flash=max(flash,heatZone===3?.26:.085);fx('sun')
    }
-  }else{immune=.58;flash=.46;fx('injury',side)}
+  }else{immune=.58;flash=touch?.46:.34;fx('injury',side);notice(cause,red,1.15)}
   hud()
  }
  function gather(){
@@ -1043,7 +1077,9 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(sos&&!sos.active)finishRescue(false);
   allyBeam=null;
   rocks=[];bolts=[];flashes=[];sparks=[];loot=[];heat=0;beam=superBeam=null;
-  danger=4;raid=4.2;lootAt=time+rand(5,9);density=1;changeAt=time+rand(10,19);
+  mouseYaw=mousePitch=lastMouseMove=maneuverRate=0;
+  raidPhase='quiet';raidPhaseAt=time+warpTime+rand(8,11);raid=0;
+  danger=4;lootAt=time+rand(5,9);density=1;changeAt=time+rand(10,19);
   hud();fx('warp');notice(tr('Гиперскачок','Hyperjump'),white,warpTime)
  }
  // Rotate orthonormal camera axes in local space. No pole or pitch clamp.
@@ -1054,23 +1090,35 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const x=clamp(joy[0]+down('ArrowRight')-down('ArrowLeft'),-1,1);
   const y=clamp(joy[1]+down('ArrowDown')-down('ArrowUp'),-1,1);
   // Preserve the gentle center and full deflection of the original stick.
-  const yaw=side?side*3.35:dx*gain*2.35+x*(.51+abs(x)*.81);
+  const yaw=dx*gain*2.35+x*(.51+abs(x)*.81);
   const pitch=dy*gain*2.05+y*(.44+abs(y)*.65);
   const ease=1-exp(-dt*32);
-  yawRate=warp||!yaw?0:touch&&!mouse&&!side?yaw:yawRate+(yaw-yawRate)*ease;
+  yawRate=warp||!yaw?0:touch&&!mouse?yaw:yawRate+(yaw-yawRate)*ease;
   pitchRate=warp||!pitch?0:touch&&!mouse?pitch:pitchRate+(pitch-pitchRate)*ease;
-  // Consume each mouse movement once. Holding the mouse still adds zero rotation.
-  const horizontal=yawRate*dt+mouseDX*mouseSensitivity;
-  const vertical=-pitchRate*dt-mouseDY*mouseSensitivity;
-  mouseDX=mouseDY=0;
+  const turn=side*(touch?3.35:2.85);
+  maneuverRate=warp?0:touch?(turn?maneuverRate+(turn-maneuverRate)*ease:0):
+   maneuverRate+(turn-maneuverRate)*(1-exp(-dt/(side?.078:.069)));
+  if(abs(maneuverRate)<.001)maneuverRate=0;
+  // Gradually spend the requested mouse angle, then stop on the new course.
+  const drift=1-exp(-dt/.056);
+  const mouseTurn=mouseYaw*drift,mouseTilt=mousePitch*drift;
+  mouseYaw=abs(mouseYaw-mouseTurn)<.00008?0:mouseYaw-mouseTurn;
+  mousePitch=abs(mousePitch-mouseTilt)<.00008?0:mousePitch-mouseTilt;
+  const horizontal=(maneuverRate+yawRate*(side?0:1))*dt+mouseTurn;
+  const vertical=-pitchRate*dt-mouseTilt;
   const f=add(mul(forward,cos(horizontal)),right,sin(horizontal));
   right=unit(add(mul(right,cos(horizontal)),forward,-sin(horizontal)));
   forward=unit(add(mul(f,cos(vertical)),up,sin(vertical)));
   up=unit(add(mul(up,cos(vertical)),f,-sin(vertical)));
   const stickFlight=touch&&!mouse&&!side&&!warp;
-  const roll=dash?dashSide*sin(PI*dash/dodgeTime)*1.4:stickFlight?x:clamp(yawRate/1.82,-1,1);
-  bank+=(roll-bank)*(1-exp(-(stickFlight&&!dash?8:19)*dt));
-  bob+=((stickFlight?y:clamp(pitchRate/1.5,-1,1))-bob)*(1-exp(-(stickFlight?7:16)*dt));
+  const dashRoll=sin(PI*dash/dodgeTime);
+  const turnRoll=clamp((maneuverRate+yawRate)/1.82,-1,1);
+  const roll=touch?(dash?dashSide*dashRoll*1.4:stickFlight?x:turnRoll):
+   clamp(turnRoll*.65+dashSide*dashRoll*dashRoll*.84+mouseTurn/dt*.11,-1,1);
+  const rollEase=touch?(stickFlight&&!dash?8:19):9;
+  bank+=(roll-bank)*(1-exp(-rollEase*dt));
+  const tilt=stickFlight?y:clamp(pitchRate/1.5+mouseTilt/dt*.09,-1,1);
+  bob+=(tilt-bob)*(1-exp(-(stickFlight?7:touch?16:11)*dt));
   if(horizontal||vertical)skyDirty=true;
   const thrust=down('KeyW')-down('KeyS');
   const targetSpeed=thrust<0?0:thrust>0?speed*maxThrust:speed;
@@ -1079,7 +1127,10 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   if(dash>0){
    // Smooth displacement, independent of frame rate and subsequent steering.
    const next=max(0,dash-dt);
-   pos=add(pos,dashAxis,11.5*(cos(PI*next/dodgeTime)-cos(PI*dash/dodgeTime)));
+   const smooth=t=>t*t*t*(10+t*(-15+6*t));
+   const distance=touch?11.5*(cos(PI*next/dodgeTime)-cos(PI*dash/dodgeTime)):
+    23*(smooth(1-next/dodgeTime)-smooth(1-dash/dodgeTime));
+   pos=add(pos,dashAxis,distance);
    dash=next
   }
   let distance=pace*dt;
@@ -1191,7 +1242,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    // One raider attacks the shuttle, the rest engage the pilot.
    for(const sign of [sos.side,-sos.side]){
     if(rocks.some(o=>o.attacking===sos&&o.side===sign))continue;
-    if(rocks.filter(o=>o.enemy).length>=(sign===sos.side?3:2))continue;
+    if(rocks.filter(o=>o.enemy&&!o.retreat).length>=(sign===sos.side?3:2))continue;
     const o=spawnTarget(236,sign*rand(38,76),rand(-28,38),sign===sos.side?3:4);
     if(o){o.attacking=sos;o.side=sign}
    }
@@ -1207,9 +1258,14 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   const point=add(center,forward,pace*t);
   const aim=add(add(point,right,spread+rand(-.65,.65)),up,rand(-.37,.37));
   bolts.push({p:o.p,v:mul(sub(aim,o.p),1/t),age:0,torpedo,victim,
-   damage:victim?15:torpedo?21:o.boss?12:o.type===3?5:8})
+   damage:torpedo?26:o.boss?16:o.type===3?7:11})
  }
  function fight(o,dt){
+  if(o.retreat){
+   const goal=mul(o.retreat,pace+170);
+   o.v=add(o.v,sub(goal,o.v),1-exp(-dt*2.4));
+   return
+  }
   const t=o.age,defend=o.attacking===sos&&sos?.active;
   const side=sin(t*(o.boss?.66:o.type===3?1.36:.84)+o.angle);
   const x=defend?o.side*(58+side*18):o.wing&&boss?o.wing*(54+side*16):side*(o.boss?39:64);
@@ -1261,7 +1317,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    if(d<o.r+7){
     const r=o.r*(o.enemy?.8:rockRadii[o.tile]);
     if(contact(sub(old,previous),delta,r+1.85,r*(o.enemy?.46:1)+.8,r*.84+1)){
-     hurt(o.damage,o.enemy?tr('Таран','Ship collision'):tr('Столкновение с ','Impact with ')+o.id,false,false,soundSide(o.p));
+     hurt(o.damage,o.enemy?tr('Таран','Ship collision'):tr('Столкновение с ','Impact with ')+o.id,false,false,soundSide(o.p),true);
      if(hp){burst(o.p,o.enemy?red:gold,o.r,true);explosionSound(o)}
      gone=true
     }
@@ -1277,7 +1333,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    b.age+=dt;b.p=add(b.p,b.v,dt);
    const delta=sub(b.p,pos),d=len(delta);
    if(d<10&&!dodging()&&boltContact(b,sub(old,previous),delta)){
-    hurt(b.damage,tr('Вражеский огонь','Enemy fire'),false,false,soundSide(b.p));
+    hurt(b.damage,b.torpedo?tr('Попадание торпеды','Torpedo hit'):tr('Вражеский огонь','Enemy fire'),false,false,soundSide(b.p));
     return false
    }
    if(!b.passed&&d<24&&dot(delta,forward)<0){
@@ -1285,7 +1341,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    }
    if(sos?.active&&b.victim===sos&&len(sub(b.p,sos.p))<sos.r){
     if(!shield&&sos.immune<=0){
-     sos.integrity-=b.damage;sos.immune=.82;burst(b.p,red,4);fx('hit');
+     sos.integrity-=15;sos.immune=.82;burst(b.p,red,4);fx('hit');
      if(sos.integrity<=0)finishRescue(false)
     }
     return false
@@ -1435,7 +1491,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   // Coasting leaves only the pilot light. Long plumes follow actual speed
   // so they taper off smoothly when thrust is released, including on touch.
   const throttle=warp?1:min(1,pace/speed),burn=warp?1:clamp((pace/speed-1)/(maxThrust-1),0,1);
-  c.save();c.translate(cx,shipY+lift+(reduced?0:sin(time*2)*1.5+recoil*29));
+  c.save();c.translate(cx,shipY+lift+(reduced?0:sin(time*2)*1.5+recoil*(touch?29:18)));
   c.scale(shipW/200,shipW/200);c.rotate(bank*.48);
   c.transform(1,0,-bank*.18,1-bob*.2,0,0);
   glow(0,4,126,'#91b6e4',.22,47);
