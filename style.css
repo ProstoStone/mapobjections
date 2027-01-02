@@ -12,6 +12,7 @@
 [hidden]{display:none!important}
 body,html,#stage{position:fixed;inset:0;overflow:hidden;padding:0;margin:0;overscroll-behavior:none}
 body{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+#mapSurface{position:absolute;inset:0}
 canvas,#shade{position:absolute;inset:0;width:100%;height:100%}
 #shade{pointer-events:none;background:linear-gradient(180deg,#01061054,transparent 13%,transparent 82%,#02060d59 99%)}
 #universe{touch-action:none;cursor:grab;outline:none}
@@ -285,7 +286,11 @@ html.tabScroll,html.tabScroll body{position:static;inset:auto;overscroll-behavio
 html.tabScroll{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;touch-action:manipulation}
 html.tabScroll::-webkit-scrollbar{display:none}
 html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
-.touchMap #stage{position:fixed;inset:0 0 auto;height:var(--viewport);width:100%}
+/* Keep the animated canvases in their own fixed layer. As with #swipeZone,
+   mobile controls sample the viewport without a clipping parent. */
+.touchMap #stage{position:static;overflow:visible}
+.touchMap #stage>:is(#mapSurface,header,#views,#layers,#camera,#panel,#tip,#load){position:fixed}
+.touchMap #mapSurface{inset:0 0 auto;height:var(--viewport);width:100%;overflow:hidden}
 .touchMap{--control:40px;--edge:14px;--base-bottom:13px;--top:12px;--swipe-height:52px;--toolbar-height:118px;--touch-gap-left:30%;--touch-gap-width:30%;
  --high:calc(var(--top) + var(--safe-top));--bottom:max(var(--base-bottom),var(--safe-bottom));
  --left:max(var(--edge),var(--safe-left));--right:max(var(--edge),var(--safe-right))}

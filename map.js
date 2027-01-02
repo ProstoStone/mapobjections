@@ -1523,7 +1523,7 @@ function drawFocusedLabel(){
  let point=pointMap.get(focused.id);if(!point)return;
  let {p,r}=point,text=key(focused.id),fs=small?10:12,ww=fs*4.6+10,hh=fs+8,rad=max(7,focused.form==='ship'?r*.55:r)+6;
  let panelBox=[];
- if(!panel.hidden){let b=panel.getBoundingClientRect(),a=stage.getBoundingClientRect();panelBox.push({x:b.left-a.left+b.width*.5,y:b.top-a.top+b.height*.5,w:b.width+6,h:b.height+6});}
+ if(!panel.hidden){let b=panel.getBoundingClientRect(),a=mapSurface.getBoundingClientRect();panelBox.push({x:b.left-a.left+b.width*.5,y:b.top-a.top+b.height*.5,w:b.width+6,h:b.height+6});}
  let blocked=avoid.concat(panelBox);
  let choices=[[p.x+rad+ww*.5+3,p.y],[p.x-rad-ww*.5-3,p.y],[p.x,p.y-rad-hh*.5-3],[p.x,p.y+rad+hh*.5+3],[p.x+rad+ww*.5,p.y-rad-hh*.5],[p.x-rad-ww*.5,p.y-rad-hh*.5]];
  let at=choices.find(([x,y])=>labelFits(x,y,ww,hh,blocked))||choices.find(([x,y])=>labelFits(x,y,ww,hh,panelBox));if(!at)return;
@@ -1608,7 +1608,7 @@ function pick(x,y){
  return best;
 }
 
-const panel=$('panel'),copy=$('copy'),stage=$('stage'),tip=$('tip'),modals=$('views').querySelectorAll('button[data-mode]'),quiet=$('hint');
+const panel=$('panel'),copy=$('copy'),stage=$('stage'),mapSurface=$('mapSurface'),tip=$('tip'),modals=$('views').querySelectorAll('button[data-mode]'),quiet=$('hint');
 const uiIcon=(id,small=false)=>'<svg aria-hidden="true"'+(small?' class="tiny"':'')+'><use href="#i-'+id+'"/></svg>';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const newTab=' target="_blank" rel="noopener noreferrer"';
@@ -2067,7 +2067,7 @@ function focusCatalogObject(id){
  let obj=byID[id-1];if(!obj)return;
  cancelAttack();active=para=null;focused=obj;camAmt=0;camFocus=null;swipeX=swipeY=0;vx=vy=0;
  targetZoom=zoom;targetYaw=yaw;targetIncl=inclination;calc();
- let bounds=panel.getBoundingClientRect(),stageBounds=stage.getBoundingClientRect(),point=posObj(obj);
+ let bounds=panel.getBoundingClientRect(),stageBounds=mapSurface.getBoundingClientRect(),point=posObj(obj);
  let topPanel=bounds.left-stageBounds.left<40&&bounds.width>W*.8;
  let tx=topPanel?W*.5:max(40,(bounds.left-stageBounds.left)*.5);
  let ty=topPanel?max(60,(bounds.top-stageBounds.top+topMargin)*.5):cy;
@@ -2265,7 +2265,7 @@ function setupScreen(){
  }
  window.addEventListener('resize',schedule);
  window.visualViewport?.addEventListener('resize',schedule);
- if(window.ResizeObserver){const observer=new ResizeObserver(schedule);for(const el of [stage,$('layers'),$('camera'),$('zoombar')])observer.observe(el)}
+ if(window.ResizeObserver){const observer=new ResizeObserver(schedule);for(const el of [mapSurface,$('layers'),$('camera'),$('zoombar')])observer.observe(el)}
  window.addEventListener('scroll',scrollHint,{passive:true});
  // In native fullscreen the document has no scroll distance. A pull down leaves it.
  let exitDrag=null;
@@ -2530,7 +2530,7 @@ function fitCanvas(){
 }
 function resize(){
  const oldPitch=pitch(mode);
- let rect=stage.getBoundingClientRect();
+ let rect=mapSurface.getBoundingClientRect();
  W=max(1,round(rect.width));H=max(1,round(rect.height));dimensions();measureTouch();
  fitCanvas();
  if(!didSetup){zoom=targetZoom=homeZoom();inclination=targetIncl=pitch(mode);updateButtons();didSetup=true}
