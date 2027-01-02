@@ -200,7 +200,10 @@ h1,.brand p{font-weight:400;text-transform:uppercase;line-height:1.35}
 h1{font-size:clamp(14px,1.24vw,19px);letter-spacing:.136em;color:#e3edf8}
 .brand p{font-size:9px;letter-spacing:.32em;color:#97abc1;margin:6px 0 0}
 #reading{border-radius:24px;padding:0 16px;height:var(--control);gap:10px;font-size:13px;font-weight:400}
-.glass{background:rgba(7,14,25,.59);border-color:#b3cae335}
+.glass{background:rgba(7,14,25,.4);border-color:#b3cae342;text-shadow:0 1px 4px #020916;
+ -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+.glass svg{filter:drop-shadow(0 1px 2px #020916)}
+.touchMap .glass{background:rgba(7,14,25,.26);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 #views button,#layers{font-weight:400}
 #views button[aria-pressed=true]{background:#e8bc6917;border-color:#e4b97954}
 #panel{background:rgba(9,18,31,.64);backdrop-filter:blur(19px) saturate(115%);-webkit-backdrop-filter:blur(19px) saturate(115%);border-color:#b5d3f333;transition:opacity .32s ease;box-shadow:0 12px 40px #0003}
@@ -281,12 +284,11 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 .touchMap #stage.inspect+#swipeZone{display:none}
 .touchMap #swipeZone{position:fixed;right:var(--right);bottom:calc(var(--bottom) + var(--toolbar-height));z-index:2;
  display:flex;align-items:center;justify-content:center;gap:9px;width:174px;height:var(--swipe-height);
- border:1px solid #aaceff35;border-radius:15px;background:#10203866;color:#d4e5f6;
- -webkit-backdrop-filter:blur(6px) saturate(115%);backdrop-filter:blur(6px) saturate(115%);
+ border-radius:15px;color:var(--paper);
  font-size:12px;line-height:1.35;white-space:pre-line;text-align:center;user-select:none;-webkit-user-select:none;
  touch-action:pan-y;-webkit-touch-callout:none;text-shadow:0 1px 5px #010817}
 #swipeZone>span,#swipeZone>svg{pointer-events:none}
-#swipeZone svg{color:#f5cf82;width:20px;height:20px;stroke-width:1.8}
+#swipeZone svg{width:20px;height:20px;stroke-width:1.8}
 #swipeZone.returnBars svg{transform:rotate(180deg)}
 .touchMap #swipeZone.exitScreen{touch-action:none}
 .touchMap #copy,.touchMap #pages{overscroll-behavior:none;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -372,8 +374,7 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 /* The fullscreen pad mirrors the zoom pill directly below it. */
 .touchSide #swipeZone{left:var(--zoom-left);right:auto;width:var(--zoom-width);height:var(--control);
  bottom:calc(var(--bottom) + var(--control) + 8px);gap:5px;padding:0 4px;border-radius:24px;
- font-size:11px;white-space:nowrap;background:rgba(7,15,28,.8);border-color:var(--rule);
- box-shadow:0 6px 26px #00000032,inset 0 1px #ffffff04}
+ font-size:11px;white-space:nowrap}
 .touchSide #swipeZone .swipeShort{display:inline}
 .touchSide #swipeZone svg{width:17px;height:17px}
 .touchSide #stage #panel{width:48%;top:0;right:0;left:auto;bottom:0;border-radius:18px 0 0 18px;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) 0}
@@ -437,19 +438,15 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 #copy .source-pair .source-pin{font-size:.92em;line-height:1;text-decoration:none;padding:2px 3px;flex-shrink:0}
 #readerEmpty{margin:18px 4px;color:var(--muted,var(--fade));line-height:1.55}
 
-/* Keep the project switcher beside the title or directly below it on phones. */
-#stage header{container:map-header / inline-size}
-.projects-link{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:8px;
- margin:0 auto 0 22px;padding:0 14px;height:var(--control);border-radius:24px;pointer-events:auto;
- text-decoration:none;white-space:nowrap;color:var(--paper);font-size:13px;touch-action:manipulation}
-.projects-link svg{width:17px;height:17px;color:var(--light)}
+/* Keep navigation in the same row as the language and map controls. */
+.projects-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;
+ color:var(--paper);font-size:13px;white-space:nowrap;touch-action:manipulation}
+.projects-link svg{color:var(--light)}
+.projects-link span{display:none}
 .projects-link:is(:hover,:focus-visible){color:var(--light);border-color:#ffda9088}
-@container map-header (max-width:680px){
- .projects-link{margin-left:12px;padding:0 11px;font-size:12px}
-}
-@container map-header (max-width:605px){
- .projects-link{position:absolute;top:calc(100% + 10px);left:0;margin:0;height:34px;gap:7px}
- #stage.inspect:has(#panel.wide) .projects-link{display:none}
+@media(min-width:790px){
+ html:not(.touchMap) .projects-link{width:auto;padding:0 14px;border-radius:24px}
+ html:not(.touchMap) .projects-link span{display:inline}
 }
 .touchSide #stage.inspect .projects-link{display:none}
 
@@ -478,6 +475,16 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 @media(max-width:335px){
  #stage header{left:max(7px,var(--safe-left,0px));right:max(7px,var(--safe-right,0px))}
  #stage header .brand h1{font-size:9.3px;letter-spacing:.03em}
+}
+
+@media(max-width:460px){
+ #stage header:has(#full:not([hidden])) .actions{gap:3px}
+ #stage header:has(#full:not([hidden])) .actions>*{width:8.5vw;height:8.5vw}
+}
+@media(max-width:369px){
+ #stage header:has(#full:not([hidden])){flex-direction:column-reverse;align-items:stretch;gap:7px}
+ #stage header:has(#full:not([hidden])) .actions{justify-content:space-between}
+ #stage header:has(#full:not([hidden])) .actions>*{width:36px;height:36px}
 }
 
 /* Full bilingual entries in the map and reading view. */

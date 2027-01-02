@@ -64,7 +64,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
  let mouseMode='idle',lockTimeout=0;
  const held=new Set(),pressed=new Map();
  const guardTime=3,guardRecharge=12,dodgeTime=touch?.26:.34,dodgeCooldown=.82;
- const magnetRadius=38,rewardPause=1,rapidDuration=5,maxEnergy=200;
+ const magnetRadius=38,rewardPause=1,rapidDuration=5;
  let rapid;
  let shield,shieldReady,shieldHit,dash,dashAxis,dashSide,dashReady,nearMiss,heatZone,armorDue;
  const ignitionTime=3.6;
@@ -591,7 +591,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   guard.classList.toggle('active',shield>0);guard.classList.toggle('loaded',!shieldReady);
   const ring=shield?shield/guardTime:shieldReady?1-shieldReady/guardRecharge:0;
   guard.style.setProperty('--charge',ring*360+'deg');
-  pulse.style.setProperty('--charge',(energy===maxEnergy?360:(energy%100)*3.6)+'deg');
+  pulse.style.setProperty('--charge',(energy%100)*3.6+'deg');
   pulse.classList.toggle('loaded',energy>=100);jump.classList.toggle('loaded',!!boost)
  }
  // Show both sections on desktop. Phones keep the same help in two tabs.
@@ -625,7 +625,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
    row(touch?icon('pause'):key('P')+key('Esc'),'Пауза и продолжение полёта','Pause and resume')+
    '</dl></section><section><h3>'+tabs[1].textContent+'</h3><ul>'+
    rule('<b>Набирайте очки.</b> Сбивайте астероиды и вражеские корабли. За огонь по своим очки снимаются.','<b>Score points.</b> Destroy asteroids and enemy ships. Friendly fire costs points.')+
-   rule('<b>Суперпушка.</b> Копите заряд за сбитые цели. Запас — два выстрела. Сначала пушка наводится на видимый флагман, затем на другие корабли и астероиды.','<b>Super cannon.</b> Kills charge up to two shots. The cannon targets a visible flagship first, then other enemy ships, then asteroids.')+
+   rule('<b>Суперпушка.</b> Копите заряд за сбитые цели. Число выстрелов в запасе не ограничено. Сначала пушка наводится на видимый флагман, затем на другие корабли и астероиды.','<b>Super cannon.</b> Destroy targets to charge shots. You can store as many as you earn. The cannon targets a visible flagship first, then other enemy ships, then asteroids.')+
    rule('<b>Бонусы.</b> Подлетайте ближе для подбора. Добыча с врагов прилетит сама. Крест чинит корпус, голубой щит даёт 30 брони, молния — супервыстрел, шевроны — скачок. Три золотых луча ускоряют стрельбу на 5 с.','<b>Pickups.</b> Pass close to collect. Enemy loot flies to you. Crosses repair the hull, blue shields add 30 armor, lightning adds one super shot and chevrons give a jump. Three gold rays boost your fire rate for 5 s.')+
    rule(touch?'<b>SOS.</b> Подлетите и нажмите «Взять под защиту».':'<b>SOS.</b> Подлетите и нажмите E.',
     touch?'<b>SOS.</b> Approach and tap “Protect ally”.':'<b>SOS.</b> Approach and press E.')+
@@ -940,8 +940,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   let gain='';
   const [name,tint]=pickups[o.kind];
   if(o.kind==='pulse'){
-   const added=min(100,maxEnergy-energy);energy+=added;
-   if(added)gain=added===100?' +1':' +'+added+'%'
+   energy+=100;gain=' +1'
   }else if(o.kind==='jump'){
    if(boost<3){boost++;gain=' +1'}
   }else if(o.kind==='rapid'){
@@ -1173,7 +1172,7 @@ window.installMapFlight=function(launch,{tr,flightArt,ids,onFlight}){
   }else if(random()<.075)drop(random()<.25?'part':'rapid',o.p,true);
   score+=o.points;kills++;
   const before=floor(energy/100);
-  energy=min(maxEnergy,energy+(power>1?floor(o.charge*.25):o.charge));
+  energy+=power>1?floor(o.charge*.25):o.charge;
   if(floor(energy/100)>before&&!o.boss)notice(tr('Суперзаряд +1','Super shot +1'),white,1.2);
   burst(o.p,o.enemy?red:gold,o.r,true);explosionSound(o);
   popups.push({x:a.x,y:a.y,age:0,text:'+'+o.points});
