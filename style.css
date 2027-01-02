@@ -13,7 +13,7 @@
 body,html,#stage{position:fixed;inset:0;overflow:hidden;padding:0;margin:0;overscroll-behavior:none}
 body{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 canvas,#shade{position:absolute;inset:0;width:100%;height:100%}
-#shade{pointer-events:none;background:linear-gradient(180deg,#01061090,transparent 16%,transparent 77%,#02060d9c 99%)}
+#shade{pointer-events:none;background:linear-gradient(180deg,#01061054,transparent 13%,transparent 82%,#02060d59 99%)}
 #universe{touch-action:none;cursor:grab;outline:none}
 #universe:focus-visible{box-shadow:inset 0 0 1px 2px #c3e3ff70}
 svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
@@ -22,7 +22,7 @@ button{color:inherit;background:none;border:0;margin:0;padding:0;font:inherit;di
 button:focus-visible,a:focus-visible,summary:focus-visible,#copy:focus-visible{outline:2px solid var(--light);outline-offset:-2px;border-radius:8px}
 button:disabled{opacity:.42;cursor:default}
 button:not(:disabled):active{color:#fff3cb}
-.glass,#panel,#tip{background:rgba(7,15,28,.8);border:1px solid var(--rule);box-shadow:0 6px 26px #00000032,inset 0 1px #ffffff04;-webkit-backdrop-filter:blur(19px);backdrop-filter:blur(19px)}
+#panel,#tip{background:rgba(7,15,28,.8);border:1px solid var(--rule);box-shadow:0 6px 26px #00000032,inset 0 1px #ffffff04;-webkit-backdrop-filter:blur(19px);backdrop-filter:blur(19px)}
 header,.brand,.actions,#camera,#zoombar,#views,.bar,#hint{display:flex;align-items:center}
 header{position:absolute;top:var(--high);left:var(--left);right:var(--right);justify-content:space-between;pointer-events:none}
 .brand{gap:13px;text-shadow:0 2px 10px #020711}
@@ -47,7 +47,7 @@ h1{font-size:clamp(21px,1.58vw,28px);font-weight:700;letter-spacing:-.043em;line
 #views{left:50%;bottom:calc(var(--bottom) - 6px);transform:translateX(-50%);border-radius:38px;padding:5px;gap:3px;white-space:nowrap}
 #views button{position:relative;font-size:14px;letter-spacing:-.015em;font-weight:700;gap:9px;color:#bed0e3;padding:0 clamp(16px,1.43vw,27px);height:44px;border-radius:24px;border:1px solid transparent}
 #views button svg{width:21px;height:21px}
-#views button[aria-pressed=true]{color:var(--light);border-color:#d6a25364;background:linear-gradient(110deg,#efb45e30,#daa54f1f);box-shadow:inset 0 0 20px #ffc98408}
+#views button[aria-pressed=true]{color:var(--light);border-color:#e4b97988}
 #hint{font-size:12px;line-height:1.2;letter-spacing:.01em;text-shadow:0 1px 5px #010613,0 1px 13px #010613;color:#c3d4e5;left:50%;bottom:calc(var(--bottom) + 71px);transform:translateX(-50%);gap:9px;white-space:nowrap;pointer-events:none;transition:opacity .55s}
 #hint span{width:3px;height:3px;margin:0 2px;border-radius:50%;background:#90a4b7}
 #hint svg{width:18px;height:18px}
@@ -200,12 +200,11 @@ h1,.brand p{font-weight:400;text-transform:uppercase;line-height:1.35}
 h1{font-size:clamp(14px,1.24vw,19px);letter-spacing:.136em;color:#e3edf8}
 .brand p{font-size:9px;letter-spacing:.32em;color:#97abc1;margin:6px 0 0}
 #reading{border-radius:24px;padding:0 16px;height:var(--control);gap:10px;font-size:13px;font-weight:400}
-.glass{background:rgba(7,14,25,.4);border-color:#b3cae342;text-shadow:0 1px 4px #020916;
- -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
-.glass svg{filter:drop-shadow(0 1px 2px #020916)}
-.touchMap .glass{background:rgba(7,14,25,.26);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+/* Leave both map canvases visible. Contrast belongs to the glyphs, not a frosted layer. */
+.glass{background:transparent;border:1px solid #b3cae34d}
+.glass,.glass button{text-shadow:0 1px 3px #010610,0 0 5px #010610}
+.glass svg{filter:drop-shadow(0 0 1px #010610) drop-shadow(0 1px 1.5px #010610)}
 #views button,#layers{font-weight:400}
-#views button[aria-pressed=true]{background:#e8bc6917;border-color:#e4b97954}
 #panel{background:rgba(9,18,31,.64);backdrop-filter:blur(19px) saturate(115%);-webkit-backdrop-filter:blur(19px) saturate(115%);border-color:#b5d3f333;transition:opacity .32s ease;box-shadow:0 12px 40px #0003}
 #panel.wide{width:min(48.6vw,690px)}
 #panel p{color:#e1eaf3}
@@ -589,8 +588,8 @@ html.tabScroll body{height:calc(var(--skyH) + 180px);overflow:visible}
 }
 
 /* Flight is a separate activity, not a fifth projection. */
-#views #launch{color:#ffda90;border:1px solid #f6c56a59;background:#e9aa4312}
-#views #launch:hover{background:#e9aa432b}
+#views #launch{color:#ffda90;border:1px solid #f6c56a75;background:transparent}
+@media(hover:hover){#views #launch:hover{background:#e9aa432b}}
 #views #launch svg{stroke-width:1.6}
 @media(min-width:790px) and (max-width:1120px){
  html:not(.touchSide) #views{left:48%}
